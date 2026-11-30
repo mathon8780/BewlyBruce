@@ -525,7 +525,9 @@ favorites:
   saved_categories: 我追的合集/收藏夾
   own_short: 我的收藏
   saved_short: 合集
-  reorder_category: 拖曳調整「{title}」的順序，也可用方向鍵移動
+  reorder_category: 長按拖曳或用方向鍵調整「{title}」的順序，點按顯示取消訂閱按鈕
+  unfollow_category: 取消訂閱「{title}」
+  unfollow_success: 已取消訂閱「{title}」
   show_own_folders: 切換到我建立的收藏夾
   show_saved_categories: 切換到我追的合集/收藏夾
   no_saved_categories: 尚未收藏任何合集或收藏夾

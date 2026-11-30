@@ -2,6 +2,9 @@ import type { APIMAP } from '../../utils'
 import { AHS } from '../../utils'
 
 const formHeaders = { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }
+const folderSubscriptionParams = { media_id: 0, csrf: '' }
+const seasonSubscriptionParams = { season_id: 0, platform: 'web', csrf: '' }
+const subscriptionRequest = { method: 'post', headers: formHeaders, body: {} }
 const transferRequest = {
   method: 'post',
   headers: formHeaders,
@@ -20,6 +23,30 @@ const API_FAVORITE = {
     url: 'https://api.bilibili.com/x/v3/fav/folder/collected/list',
     _fetch: { method: 'get' },
     params: { up_mid: '', pn: 1, ps: 20, platform: 'web' },
+    afterHandle: AHS.J_D,
+  },
+  followFavoriteFolder: {
+    url: 'https://api.bilibili.com/x/v3/fav/folder/fav',
+    _fetch: subscriptionRequest,
+    params: folderSubscriptionParams,
+    afterHandle: AHS.J_D,
+  },
+  unfollowFavoriteFolder: {
+    url: 'https://api.bilibili.com/x/v3/fav/folder/unfav',
+    _fetch: subscriptionRequest,
+    params: folderSubscriptionParams,
+    afterHandle: AHS.J_D,
+  },
+  followFavoriteSeason: {
+    url: 'https://api.bilibili.com/x/v3/fav/season/fav',
+    _fetch: subscriptionRequest,
+    params: seasonSubscriptionParams,
+    afterHandle: AHS.J_D,
+  },
+  unfollowFavoriteSeason: {
+    url: 'https://api.bilibili.com/x/v3/fav/season/unfav',
+    _fetch: subscriptionRequest,
+    params: seasonSubscriptionParams,
     afterHandle: AHS.J_D,
   },
   getFavoriteSeason: {

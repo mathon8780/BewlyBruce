@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{ message: string, undoLabel: string, closeLabel: string, undo: () => Promise<boolean> }>()
+const props = defineProps<{ message: string, icon: string, undoLabel: string, closeLabel: string, undo: () => Promise<boolean> }>()
 const emit = defineEmits<{ (event: 'close-toast'): void }>()
 const undoing = ref(false)
 
@@ -16,9 +16,9 @@ async function handleUndo() {
 </script>
 
 <template>
-  <div class="blocked-uploader-notice">
+  <div class="undo-notice">
     <span class="notice-icon" aria-hidden="true">
-      <i i-mingcute:user-x-line />
+      <i :class="icon" />
     </span>
     <p class="notice-message" :title="message">
       {{ message }}
@@ -33,11 +33,11 @@ async function handleUndo() {
 </template>
 
 <style lang="scss" scoped>
-:global(.Vue-Toastification__toast.bewly-blocked-uploader-toast) {
-  --bew-blocked-notice-enter-duration: 140ms;
-  --bew-blocked-notice-leave-duration: 100ms;
-  --bew-blocked-notice-move-duration: 140ms;
-  --bew-blocked-notice-progress-height: 4px;
+:global(.Vue-Toastification__toast.bewly-undo-toast) {
+  --bew-undo-notice-enter-duration: 140ms;
+  --bew-undo-notice-leave-duration: 100ms;
+  --bew-undo-notice-move-duration: 140ms;
+  --bew-undo-notice-progress-height: 4px;
   width: min(22rem, calc(100vw - 2rem));
   min-width: 0;
   min-height: 64px;
@@ -50,32 +50,32 @@ async function handleUndo() {
   font-family: inherit;
 }
 
-:global(.Vue-Toastification__toast.bewly-blocked-uploader-toast::after) {
+:global(.Vue-Toastification__toast.bewly-undo-toast::after) {
   position: absolute;
   inset: auto 0 0;
-  height: var(--bew-blocked-notice-progress-height);
+  height: var(--bew-undo-notice-progress-height);
   background: var(--bew-fill-2);
   content: "";
 }
 
-:global(.bewly-blocked-uploader-toast .Vue-Toastification__progress-bar) {
-  height: var(--bew-blocked-notice-progress-height);
+:global(.bewly-undo-toast .Vue-Toastification__progress-bar) {
+  height: var(--bew-undo-notice-progress-height);
   background: var(--bew-theme-color);
 }
 
-:global(.bewly-blocked-uploader-toast.Vue-Toastification__fade-enter-active.bottom-right) {
-  animation: blocked-notice-enter var(--bew-blocked-notice-enter-duration) ease-out both;
+:global(.bewly-undo-toast.Vue-Toastification__fade-enter-active.bottom-right) {
+  animation: undo-notice-enter var(--bew-undo-notice-enter-duration) ease-out both;
 }
 
-:global(.bewly-blocked-uploader-toast.Vue-Toastification__fade-leave-active.bottom-right:not(.disable-transition)) {
-  animation: blocked-notice-leave var(--bew-blocked-notice-leave-duration) ease-in both;
+:global(.bewly-undo-toast.Vue-Toastification__fade-leave-active.bottom-right:not(.disable-transition)) {
+  animation: undo-notice-leave var(--bew-undo-notice-leave-duration) ease-in both;
 }
 
-:global(.bewly-blocked-uploader-toast.Vue-Toastification__fade-move) {
-  transition: transform var(--bew-blocked-notice-move-duration) ease-out;
+:global(.bewly-undo-toast.Vue-Toastification__fade-move) {
+  transition: transform var(--bew-undo-notice-move-duration) ease-out;
 }
 
-@keyframes blocked-notice-enter {
+@keyframes undo-notice-enter {
   from {
     opacity: 0;
     transform: translateX(calc(100% + 2rem));
@@ -87,19 +87,19 @@ async function handleUndo() {
   }
 }
 
-@keyframes blocked-notice-leave {
+@keyframes undo-notice-leave {
   to {
     opacity: 0;
     transform: translateY(4px);
   }
 }
 
-:global(.Vue-Toastification__toast-component-body.bewly-blocked-uploader-toast-body) {
+:global(.Vue-Toastification__toast-component-body.bewly-undo-toast-body) {
   flex: 1;
   min-width: 0;
 }
 
-.blocked-uploader-notice {
+.undo-notice {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
@@ -169,10 +169,10 @@ async function handleUndo() {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :global(.Vue-Toastification__toast.bewly-blocked-uploader-toast) {
-    --bew-blocked-notice-enter-duration: 0.01ms;
-    --bew-blocked-notice-leave-duration: 0.01ms;
-    --bew-blocked-notice-move-duration: 0.01ms;
+  :global(.Vue-Toastification__toast.bewly-undo-toast) {
+    --bew-undo-notice-enter-duration: 0.01ms;
+    --bew-undo-notice-leave-duration: 0.01ms;
+    --bew-undo-notice-move-duration: 0.01ms;
   }
 }
 </style>

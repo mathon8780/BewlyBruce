@@ -527,7 +527,9 @@ favorites:
   saved_categories: Collections and folders I follow
   own_short: My favorites
   saved_short: Collections
-  reorder_category: Drag or use the arrow keys to move “{title}”
+  reorder_category: Press and hold to drag “{title}”, use the arrow keys to move it, or click to show the unsubscribe button
+  unfollow_category: Unsubscribe from “{title}”
+  unfollow_success: Unsubscribed from “{title}”
   show_own_folders: Show folders I created
   show_saved_categories: Show collections and folders I follow
   no_saved_categories: No followed collections or folders

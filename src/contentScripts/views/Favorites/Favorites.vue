@@ -8,6 +8,7 @@ import Dialog from '~/components/Dialog.vue'
 import VirtualFeed from '~/components/VirtualFeed.vue'
 import { useBewlyApp } from '~/composables/useAppProvider'
 import { useFavoriteSeason } from '~/composables/useFavoriteSeason'
+import { useUndoToast } from '~/composables/useUndoToast'
 import { useWindowedFeed } from '~/composables/useWindowedFeed'
 import { TOP_BAR_VISIBILITY_CHANGE } from '~/constants/globalEvents'
 import { settings } from '~/logic'
@@ -22,18 +23,25 @@ import emitter from '~/utils/mitt'
 
 const { t } = useI18n()
 const toast = useToast()
+const showUndo = useUndoToast()
 
 type TransferAction = 'copy' | 'move'
 type SelectedAction = 'unfavorite' | TransferAction
 type FavoriteItem = FavoriteSeasonVideo & Pick<Media, 'type' | 'link'>
 const FOLDER_TYPE = 11
 const SEASON_TYPE = 21
+const CATEGORY_DRAG_DELAY = 300
+const UNFOLLOW_CLICK_WINDOW = 3000
 
 const favoriteCategories = shallowRef<CategoryItem[]>([])
 const selectedCategory = ref<CategoryItem>()
 const browseSaved = ref(false)
 const savedCategories = shallowRef<CollectedCategory[]>()
 const savingOrder = ref(false)
+const armedUnfollow = ref<{ key: string, until: number }>()
+const updatingSubscription = ref(false)
+let categoryPressStartedAt = 0
+let unfollowTimer: ReturnType<typeof setTimeout> | undefined
 const selectedSaved = ref<CollectedCategory>()
 const activeCategory = computed(() => browseSaved.value ? selectedSaved.value : selectedCategory.value)
 const sidebarCategories = computed(() => browseSaved.value ? savedCategories.value ?? [] : favoriteCategories.value)
@@ -56,8 +64,9 @@ const selectedKeys = reactive(new Map<string, number | undefined>())
 const isUpdating = ref(false)
 const reconciliation = ref<{ source: boolean, destination?: number }>()
 const actionsDisabled = computed(() => isUpdating.value || !!reconciliation.value)
-const canReorder = computed(() => browseSaved.value && !categoriesLoading.value && !actionsDisabled.value
-  && !savingOrder.value && (savedCategories.value?.length ?? 0) > 1)
+const savedActionsDisabled = computed(() => actionsDisabled.value || categoriesLoading.value || savingOrder.value || updatingSubscription.value)
+const canReorder = computed(() => browseSaved.value && !savedActionsDisabled.value
+  && (savedCategories.value?.length ?? 0) > 1)
 const transferAction = ref<TransferAction>()
 const targetFolderID = ref<number>()
 const destinationFolders = computed(() => favoriteCategories.value.filter(folder => folder.id !== selectedCategory.value?.id))
@@ -107,10 +116,17 @@ const {
       throw new Error(res.message)
     currentPageNum++
     activatedCategoryCover.value = res.data.info.cover
-    if (!saved) {
-      favoriteCategories.value = favoriteCategories.value.map(item => item.id === category.id && item.media_count !== res.data.info.media_count
-        ? { ...item, media_count: res.data.info.media_count }
-        : item)
+    const count = res.data.info.media_count
+    const updateCount = <T extends CategoryItem | CollectedCategory>(item: T): T => categoryKey(item) === categoryKey(category) && item.media_count !== count
+      ? { ...item, media_count: count }
+      : item
+    if (saved && selectedSaved.value) {
+      selectedSaved.value = updateCount(selectedSaved.value)
+      savedCategories.value = savedCategories.value?.map(updateCount)
+    }
+    else if (selectedCategory.value) {
+      selectedCategory.value = updateCount(selectedCategory.value)
+      favoriteCategories.value = favoriteCategories.value.map(updateCount)
     }
     const items = res.data.medias ?? []
     return { items, done: !items.length || res.data.has_more === false }
@@ -213,10 +229,12 @@ onActivated(() => {
   else if (isSeason.value)
     void season.open(selectedSaved.value?.id)
 })
+onDeactivated(disarmUnfollow)
 onBeforeUnmount(() => {
   alive = false
   season.clear()
   cancelPrivacy()
+  disarmUnfollow()
   categoryGeneration++
   emitter.off(TOP_BAR_VISIBILITY_CHANGE, handleTopBarVisibility)
 })
@@ -229,6 +247,7 @@ async function initData() {
     selectedSaved.value = undefined
     favoriteCategories.value = []
     selectedCategory.value = undefined
+    disarmUnfollow()
     season.clear()
   }
   if (!getCSRF())
@@ -306,12 +325,13 @@ async function fetchSavedCategories() {
 }
 
 async function toggleSavedMode() {
-  if (actionsDisabled.value || categoriesLoading.value)
+  if (savedActionsDisabled.value)
     return
   browseSaved.value = !browseSaved.value
   if (!browseSaved.value)
     season.clear()
   cancelPrivacy()
+  disarmUnfollow()
   await initData()
 }
 
@@ -368,7 +388,117 @@ function moveSavedCategory(item: CollectedCategory, offset: number) {
     return
   const reordered = [...source]
   reordered.splice(target, 0, ...reordered.splice(index, 1))
+  disarmUnfollow()
   void reorderSavedCategories(reordered)
+}
+
+function disarmUnfollow() {
+  clearTimeout(unfollowTimer)
+  armedUnfollow.value = undefined
+}
+
+function startCategoryPress(event: PointerEvent) {
+  categoryPressStartedAt = event.timeStamp
+}
+
+function handleCategoryHandle(item: CollectedCategory, event: MouseEvent) {
+  if (savedActionsDisabled.value || (event.detail > 0 && event.timeStamp - categoryPressStartedAt >= CATEGORY_DRAG_DELAY))
+    return
+  const key = categoryKey(item)
+  const armed = armedUnfollow.value
+  disarmUnfollow()
+  if (armed?.key === key && armed.until > performance.now()) {
+    void unfollowSavedCategory(item)
+  }
+  else {
+    armedUnfollow.value = { key, until: performance.now() + UNFOLLOW_CLICK_WINDOW }
+    unfollowTimer = setTimeout(disarmUnfollow, UNFOLLOW_CLICK_WINDOW)
+  }
+}
+
+async function setCategoryFollowed(item: CollectedCategory, followed: boolean, csrf: string) {
+  const request = item.type === SEASON_TYPE
+    ? api.favorite[followed ? 'followFavoriteSeason' : 'unfollowFavoriteSeason']({ season_id: item.id, csrf })
+    : api.favorite[followed ? 'followFavoriteFolder' : 'unfollowFavoriteFolder']({ media_id: item.id, csrf })
+  const response: { code: number, message: string } = await request
+  if (response.code !== 0)
+    throw new Error(response.message)
+}
+
+async function unfollowSavedCategory(item: CollectedCategory) {
+  const account = getUserID()
+  const csrf = getCSRF()
+  if (!account || account !== categoriesAccount || !csrf)
+    return
+
+  const key = categoryKey(item)
+  const dataIsCurrent = () => alive && categoriesAccount === account && getUserID() === account
+  updatingSubscription.value = true
+  try {
+    await setCategoryFollowed(item, false, csrf)
+    if (!dataIsCurrent())
+      return
+
+    const previous = savedCategories.value ?? []
+    const index = previous.findIndex(category => categoryKey(category) === key)
+    const remaining = previous.filter(category => categoryKey(category) !== key)
+    savedCategories.value = remaining
+    if (browseSaved.value && selectedSaved.value && categoryKey(selectedSaved.value) === key)
+      void changeSavedCategory(remaining[index] ?? remaining.at(-1))
+
+    showUndo(t('favorites.unfollow_success', { title: item.title }), 'i-tabler:bookmark-off', () => restoreSubscription(item, account, previous))
+  }
+  catch {
+    toast.error(t('common.operation_failed'))
+  }
+  finally {
+    updatingSubscription.value = false
+  }
+}
+
+async function restoreSubscription(item: CollectedCategory, account: string, previous: CollectedCategory[]) {
+  const csrf = getCSRF()
+  if (!csrf || account !== getUserID() || savedActionsDisabled.value) {
+    toast.error(t('common.operation_failed'))
+    return false
+  }
+  updatingSubscription.value = true
+  try {
+    await setCategoryFollowed(item, true, csrf)
+  }
+  catch {
+    toast.error(t('common.operation_failed'))
+    updatingSubscription.value = false
+    return false
+  }
+
+  const key = categoryKey(item)
+  const current = savedCategories.value
+  if (alive && categoriesAccount === account && getUserID() === account && current && !current.some(category => categoryKey(category) === key)) {
+    const previousKeys = previous.map(categoryKey)
+    const index = previousKeys.indexOf(key)
+    const successors = new Set(previousKeys.slice(index + 1))
+    const next = current.findIndex(category => successors.has(categoryKey(category)))
+    const restored = [...current]
+    restored.splice(next === -1 ? Math.min(index, current.length) : next, 0, previous[index] ?? item)
+    savedCategories.value = restored
+    if (browseSaved.value && !selectedSaved.value)
+      void changeSavedCategory(restored[0])
+    await saveCategoryOrder(restored, account, 'reorder').catch(() => toast.error(t('common.operation_failed')))
+  }
+  updatingSubscription.value = false
+  return true
+}
+
+function measureCategoryTitle(event: Event) {
+  const title = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('.category-title')
+  const text = title?.firstElementChild
+  if (!title || !text)
+    return
+  const distance = Math.max(0, text.scrollWidth - title.clientWidth)
+  title.classList.toggle('category-title--overflowing', distance > 0)
+  title.style.setProperty('--category-title-offset', `-${distance}px`)
+  title.style.setProperty('--category-title-duration', `${Math.max(650, distance * 22)}ms`)
 }
 
 function privacyLabel(folder: CategoryItem) {
@@ -439,6 +569,7 @@ async function handlePrivacy(folder: CategoryItem) {
 }
 
 async function changeSavedCategory(collection?: CollectedCategory) {
+  disarmUnfollow()
   selectedSaved.value = collection
   await resetCategoryView(collection?.cover)
 }
@@ -837,8 +968,12 @@ function favoriteUploaderMid(item: FavoriteItem) {
             </div>
           </picture>
 
-          <h3 class="hidden md:block" text="3xl white" fw-600 style="text-shadow: 0 0 12px rgba(0,0,0,.3)">
-            {{ activeCategory?.title }}
+          <h3
+            class="hidden md:block category-heading"
+            text="3xl white" fw-600 style="text-shadow: 0 0 12px rgba(0,0,0,.3)"
+            @mouseenter="measureCategoryTitle"
+          >
+            <span class="category-title"><span>{{ activeCategory?.title }}</span></span>
           </h3>
           <div class="category-actions">
             <Button
@@ -853,7 +988,7 @@ function favoriteUploaderMid(item: FavoriteItem) {
             </Button>
             <Button
               class="category-action" block center
-              :disabled="categoriesLoading || actionsDisabled"
+              :disabled="savedActionsDisabled"
               :aria-label="t(browseSaved ? 'favorites.show_own_folders' : 'favorites.show_saved_categories')"
               :title="t(browseSaved ? 'favorites.show_own_folders' : 'favorites.show_saved_categories')"
               :aria-pressed="browseSaved"
@@ -865,15 +1000,19 @@ function favoriteUploaderMid(item: FavoriteItem) {
           <draggable
             tag="ul"
             class="category-list"
+            :class="{ 'category-list--sortable': canReorder }"
             :aria-label="sidebarLabel"
             :model-value="sidebarCategories"
             :item-key="categoryKey"
             :disabled="!canReorder"
+            :delay="CATEGORY_DRAG_DELAY"
             :force-fallback="true"
             :fallback-tolerance="4"
+            :touch-start-threshold="5"
             :animation="140"
             handle=".category-drag-handle"
             ghost-class="category-row--dragged"
+            @start="disarmUnfollow"
             @update:model-value="reorderSavedCategories"
           >
             <template #item="{ element: item }">
@@ -905,25 +1044,31 @@ function favoriteUploaderMid(item: FavoriteItem) {
                   v-else
                   type="button"
                   class="category-drag-handle"
-                  :aria-label="t('favorites.reorder_category', { title: item.title })"
-                  :title="t('favorites.reorder_category', { title: item.title })"
-                  :aria-disabled="!canReorder"
-                  @click.stop
+                  :class="{ 'category-drag-handle--armed': armedUnfollow?.key === categoryKey(item) }"
+                  :aria-label="t(armedUnfollow?.key === categoryKey(item) ? 'favorites.unfollow_category' : 'favorites.reorder_category', { title: item.title })"
+                  :title="t(armedUnfollow?.key === categoryKey(item) ? 'favorites.unfollow_category' : 'favorites.reorder_category', { title: item.title })"
+                  :disabled="savedActionsDisabled"
+                  @pointerdown="startCategoryPress"
+                  @click.stop="handleCategoryHandle(item, $event)"
+                  @keydown.esc.stop="disarmUnfollow"
                   @keydown.up.prevent.stop="moveSavedCategory(item, -1)"
                   @keydown.left.prevent.stop="moveSavedCategory(item, -1)"
                   @keydown.down.prevent.stop="moveSavedCategory(item, 1)"
                   @keydown.right.prevent.stop="moveSavedCategory(item, 1)"
                 >
-                  <span i-tabler:grip-vertical aria-hidden="true" />
+                  <span v-if="armedUnfollow?.key === categoryKey(item)" i-tabler:x aria-hidden="true" />
+                  <span v-else i-tabler:grip-vertical aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   class="category-button"
                   :aria-current="activeCategory && categoryKey(item) === categoryKey(activeCategory) ? 'true' : undefined"
-                  :disabled="actionsDisabled || categoriesLoading"
+                  :disabled="actionsDisabled || categoriesLoading || (browseSaved && updatingSubscription)"
+                  @mouseenter="measureCategoryTitle"
+                  @focus="measureCategoryTitle"
                   @click="'attr' in item ? changeCategory(item) : changeSavedCategory(item)"
                 >
-                  <span>{{ item.title }}</span>
+                  <span class="category-title"><span>{{ item.title }}</span></span>
                   <span class="category-count">{{ item.media_count }}</span>
                 </button>
               </li>
@@ -1057,6 +1202,8 @@ function favoriteUploaderMid(item: FavoriteItem) {
 
 .category-row {
   display: flex;
+  flex: 0 0 auto;
+  max-width: min(80%, 18rem);
   align-items: stretch;
   border-radius: var(--bew-radius);
   background: var(--bew-fill-1);
@@ -1110,17 +1257,29 @@ function favoriteUploaderMid(item: FavoriteItem) {
     opacity: 0.7;
   }
 
-  &[aria-disabled="false"] {
-    cursor: grab;
-
-    &:active {
-      cursor: grabbing;
-    }
+  &:enabled {
+    cursor: pointer;
   }
 
   &:hover span,
   &:focus-visible span {
     opacity: 1;
+  }
+
+  &--armed:enabled {
+    color: var(--bew-error-color);
+
+    span {
+      opacity: 1;
+    }
+  }
+}
+
+.category-list--sortable .category-drag-handle:enabled:not(.category-drag-handle--armed) {
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
   }
 }
 
@@ -1130,7 +1289,9 @@ function favoriteUploaderMid(item: FavoriteItem) {
 
 .category-button {
   display: flex;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding-block: 6px;
@@ -1138,6 +1299,33 @@ function favoriteUploaderMid(item: FavoriteItem) {
   border-radius: var(--bew-radius);
   white-space: nowrap;
   text-align: start;
+}
+
+.category-title {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+
+  > span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .category-heading:hover .category-title--overflowing > span,
+  .category-button:is(:hover, :focus-visible) .category-title--overflowing > span {
+    width: max-content;
+    animation: scroll-category-title var(--category-title-duration) 200ms linear both;
+  }
+}
+
+@keyframes scroll-category-title {
+  to {
+    transform: translateX(var(--category-title-offset));
+  }
 }
 
 .category-button,
@@ -1150,6 +1338,10 @@ function favoriteUploaderMid(item: FavoriteItem) {
 }
 
 .category-count {
+  flex: 0 0 auto;
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
   opacity: 0.65;
 }
 
@@ -1157,6 +1349,7 @@ function favoriteUploaderMid(item: FavoriteItem) {
   .category-list {
     display: block;
     min-height: 0;
+    overscroll-behavior-y: contain;
     border: 1px solid rgb(255 255 255 / 20%);
     border-radius: var(--bew-radius);
     scrollbar-width: none;
@@ -1169,6 +1362,7 @@ function favoriteUploaderMid(item: FavoriteItem) {
   }
 
   .category-row {
+    max-width: none;
     border-radius: 0;
     background: transparent;
     color: white;
@@ -1182,11 +1376,6 @@ function favoriteUploaderMid(item: FavoriteItem) {
     & + & {
       border-top: 1px solid rgb(255 255 255 / 20%);
     }
-  }
-
-  .category-button {
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 }
 </style>
