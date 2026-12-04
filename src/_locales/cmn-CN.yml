@@ -8,6 +8,9 @@ common:
   play_all: 播放全部
   loading: 加载中...
   undo: 还原
+  undo_pending: 正在还原…
+  undo_failed: 还原失败，请重试
+  import_failed: 导入失败，请检查文件格式
   view: '{count}次'
   viewWithoutNum: 次
   danmaku: '{count} 弹幕'
@@ -55,6 +58,7 @@ common:
 
 iframe_drawer:
   open_in_new_tab: 在新标签页打开
+  load_fallback: 如果页面没有显示，请在新标签页打开。
   close: 关闭
   press_esc_again_to_close: 再次按下 Esc 关闭
 
@@ -96,6 +100,8 @@ settings:
   group_blocking: 屏蔽
   block_at_comments: '屏蔽含 {''@''} 的一级评论'
   block_at_comments_desc: '只检查一级评论正文，含 {''@''} 时隐藏整条评论及其回复，不单独筛选回复。'
+  hide_video_comments: 关闭评论区
+  only_show_pinned_uploader_comments: 仅显示 UP 主置顶评论
   title: 设置
 
   # Settings menu
@@ -121,6 +127,7 @@ settings:
   group_sidebar_desc: 位于主页以外的页面右侧或左侧，通常有亮/暗模式切换按钮和设置按钮。
   group_color: 颜色
   group_wallpaper: 背景图片
+  wallpaper_upload_failed: 壁纸上传失败
   group_logo: LOGO
   group_search_bar: 搜索栏
   group_recommendation_mode: “个性推荐” 推荐模式
@@ -202,7 +209,7 @@ settings:
     number: 数字
     dot: 圆点
     none: 不显示
-  open_notifications_page_as_drawer: 将通知页面作为抽屉打开
+  open_notifications_page_as_window: 在页面内以浮窗打开通知
 
   always_use_dock: 总是使用 Dock 栏
   always_use_dock_desc: 启用后，Dock 栏将始终显示，侧边栏将隐藏。我们推荐你同时启用自动隐藏 Dock 栏。
@@ -263,6 +270,8 @@ settings:
   recommendation_mode_desc: |
     如果您想使用 app 端的推荐算法，请先授权 BewlyBruce 使用 access key。
   authorize_app: 授权 BewlyBruce 使用 access key
+  authorization_succeeded: 授权成功
+  authorization_failed: 授权失败，请重试
   authorize_app_desc: |
     授权使用后能在首页推送 bilibili App 端算法的推荐视频，授权 key 有效期约为一个月，过后记得重新授权获取 access key。
   authorize_app_more_info_access_key: 关于 access key
@@ -457,7 +466,10 @@ video_card:
 
   group_contribution: '{firstAuthor} 等 {num} 人联合创作'
   video_removed: 视频已移除
-  uploader_blocked: 已屏蔽 {name}
+  uploader_blocked: 已屏蔽
+  uploader_restored: 已还原投稿人
+  uploader_already_unblocked: 投稿人已解除屏蔽
+  uploader_block_changed: 屏蔽状态已变更
   blocked_uploaders: 已屏蔽的投稿人
   blocked_uploaders_desc: 按主投 UID 隐藏视频，名单保存在当前浏览器。正在关注和 App 推荐照常显示。
   blocked_uploaders_empty: 暂无屏蔽的投稿人
@@ -526,7 +538,10 @@ favorites:
   saved_short: 合集
   reorder_category: 长按拖动或用方向键调整「{title}」的顺序，点按显示取消订阅按钮
   unfollow_category: 取消订阅「{title}」
-  unfollow_success: 已取消订阅「{title}」
+  unfollow_success: 已取消订阅
+  subscription_restored: 已恢复订阅
+  restore_session_changed: 登录状态已变更，无法恢复订阅
+  restored_order_failed: 已恢复订阅，排序保存失败
   show_own_folders: 切换到我创建的收藏夹
   show_saved_categories: 切换到我追的合集/收藏夹
   no_saved_categories: 暂无追的合集或收藏夹
@@ -535,8 +550,8 @@ favorites:
   make_private: 「{folder}」为公开，点击可设为私有
   confirm_public: 3 秒内再次点击，将「{folder}」设为公开
   confirm_private: 3 秒内再次点击，将「{folder}」设为私有
-  now_public: 「{folder}」已设为公开
-  now_private: 「{folder}」已设为私有
+  now_public: 已设为公开
+  now_private: 已设为私有
   folders: 收藏夹
   search: 搜索当前收藏夹
   batch_manage: 批量管理
@@ -550,7 +565,7 @@ favorites:
   move_success: 已移动 {count} 项
   clean_invalid: 清理失效内容
   clean_confirm: 确定清理「{folder}」中的全部失效内容吗？此操作无法撤销。
-  clean_success: 已清理当前收藏夹的失效内容
+  clean_success: 已清理失效内容
   clean_failed: 清理失效内容失败，请重试。
   unfavorite: 取消收藏
   batch_failed: 已完成 {completed}/{count} 项，请重试剩余项目。

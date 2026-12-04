@@ -1,6 +1,6 @@
 import browser from 'webextension-polyfill'
 
-import type { BlockedUploaderUpdate } from '~/utils/blockedUploaders'
+import type { BlockedUploaderUpdate, BlockedUploaderUpdateResult } from '~/utils/blockedUploaders'
 import { BLOCKED_UPLOADERS_KEY, normalizeUploaderAvatar, normalizeUploaderMid, readBlockedUploaders } from '~/utils/blockedUploaders'
 import type { FavoriteCategoryOrderUpdate } from '~/utils/favoriteCategoryOrder'
 import { favoriteCategoryOrderKey, updateFavoriteCategoryOrder } from '~/utils/favoriteCategoryOrder'
@@ -12,6 +12,33 @@ interface StorageWrite {
   raw: string | null
   patch?: Record<string, unknown>
   replaceIf?: { raw: unknown }
+}
+
+async function updateBlockedUploader({ mid, name, avatar, expectedOperationId }: BlockedUploaderUpdate): Promise<BlockedUploaderUpdateResult> {
+  if (typeof mid !== 'string' || !normalizeUploaderMid(mid) || (name !== null && typeof name !== 'string'))
+    throw new Error('Invalid uploader update')
+
+  const stored = await browser.storage.local.get(BLOCKED_UPLOADERS_KEY)
+  const uploaders = { ...readBlockedUploaders(stored[BLOCKED_UPLOADERS_KEY]) }
+  const existing = uploaders[mid]
+  if (name === null) {
+    if (!existing)
+      return { status: 'already-unblocked' }
+    if (expectedOperationId !== undefined && existing.operationId !== expectedOperationId)
+      return { status: 'changed' }
+    delete uploaders[mid]
+    await browser.storage.local.set({ [BLOCKED_UPLOADERS_KEY]: uploaders })
+    return { status: 'unblocked' }
+  }
+
+  if (existing)
+    return { status: 'already-blocked' }
+
+  const operationId = crypto.randomUUID()
+  const normalizedAvatar = normalizeUploaderAvatar(avatar)
+  uploaders[mid] = { name, ...(normalizedAvatar && { avatar: normalizedAvatar }), operationId }
+  await browser.storage.local.set({ [BLOCKED_UPLOADERS_KEY]: uploaders })
+  return { status: 'blocked', operationId }
 }
 
 export function setupStorageMessages() {
@@ -44,24 +71,8 @@ export function setupStorageMessages() {
           await browser.storage.local.set({ [FAVORITE_SEASON_CACHE_KEY]: updated })
         return !!updated
       }
-      if (blockedUploaderUpdate) {
-        const { mid, name } = blockedUploaderUpdate
-        if (typeof mid !== 'string' || !normalizeUploaderMid(mid) || (name !== null && typeof name !== 'string'))
-          return false
-        const stored = await browser.storage.local.get(BLOCKED_UPLOADERS_KEY)
-        const uploaders = { ...readBlockedUploaders(stored[BLOCKED_UPLOADERS_KEY]) }
-        if (Object.hasOwn(uploaders, mid) === (name !== null))
-          return false
-        if (name === null) {
-          delete uploaders[mid]
-        }
-        else {
-          const avatar = normalizeUploaderAvatar(blockedUploaderUpdate.avatar)
-          uploaders[mid] = { name, ...(avatar && { avatar }) }
-        }
-        await browser.storage.local.set({ [BLOCKED_UPLOADERS_KEY]: uploaders })
-        return true
-      }
+      if (blockedUploaderUpdate)
+        return updateBlockedUploader(blockedUploaderUpdate)
 
       const { key, raw, patch, replaceIf } = storageWrite!
       if (raw === null) {

@@ -10,6 +10,7 @@ export interface PlaybackFocusOptions {
 const autoplayToggle = '.continuous-btn:has(.switch-btn.on)'
 const pauseAfterVideo = '.bpx-player-ctrl-setting-handoff input.bui-radio-input[value="2"]'
 const autoplayControls = '.continuous-btn, .bpx-player-ctrl-setting-handoff'
+const playerContainer = '#bilibili-player, .bpx-player-container'
 
 export function startPlaybackFocus(initial: PlaybackFocusOptions) {
   let options = { ...initial }
@@ -22,7 +23,11 @@ export function startPlaybackFocus(initial: PlaybackFocusOptions) {
   function turnOffAutoplay() {
     document.querySelector<HTMLElement>(autoplayToggle)?.click()
     document.querySelectorAll<HTMLInputElement>(pauseAfterVideo).forEach((input) => {
-      if (!input.checked && !input.disabled)
+      if (input.checked || input.disabled)
+        return
+      const videos = input.closest(playerContainer)?.querySelectorAll('video')
+      // 播放器控件可能先于媒体初始化，等视频载入元数据再设置连播。
+      if (videos && Array.from(videos).some(video => video.readyState >= HTMLMediaElement.HAVE_METADATA))
         input.click()
     })
   }
@@ -32,11 +37,17 @@ export function startPlaybackFocus(initial: PlaybackFocusOptions) {
       queueMicrotask(() => autoplayObserver && turnOffAutoplay())
   }
 
+  function handlePlayerMetadata(event: Event) {
+    if (event.target instanceof HTMLVideoElement && event.target.closest(playerContainer))
+      turnOffAutoplay()
+  }
+
   function watchAutoplay(block: boolean) {
     if (!block) {
       autoplayObserver?.disconnect()
       autoplayObserver = undefined
       document.removeEventListener('change', handleAutoplayChange, true)
+      document.removeEventListener('loadedmetadata', handlePlayerMetadata, true)
       return
     }
     if (!autoplayObserver) {
@@ -56,6 +67,7 @@ export function startPlaybackFocus(initial: PlaybackFocusOptions) {
         attributeFilter: ['class', 'checked'],
       })
       document.addEventListener('change', handleAutoplayChange, true)
+      document.addEventListener('loadedmetadata', handlePlayerMetadata, true)
     }
     turnOffAutoplay()
   }

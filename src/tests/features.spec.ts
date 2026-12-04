@@ -47,6 +47,56 @@ it('handles nested shadow roots and late rich text without filtering replies', a
   expect(thread.style.display).toBe('')
 })
 
+it('hides the loaded comment section until a pinned uploader comment is available', async () => {
+  vi.useFakeTimers()
+  document.body.innerHTML = '<div id="commentapp" style="display: flex"><bili-comments></bili-comments></div>'
+  const section = document.querySelector<HTMLElement>('#commentapp')!
+  const list = section.firstElementChild!.attachShadow({ mode: 'open' })
+  list.innerHTML = '<div id="spinner-container"></div><div id="feed"></div>'
+  const feed = list.querySelector('#feed')!
+
+  function makeThread(authorIsUploader: boolean, pinned: boolean) {
+    const thread = document.createElement('bili-comment-thread-renderer')
+    feed.append(thread)
+    const shadow = thread.attachShadow({ mode: 'open' })
+    shadow.innerHTML = '<bili-comment-renderer></bili-comment-renderer><div id="replies" style="display: flex"></div>'
+    const body = shadow.querySelector('bili-comment-renderer')!.attachShadow({ mode: 'open' })
+    body.innerHTML = `<bili-comment-user-info></bili-comment-user-info><div id="content">${pinned ? '<i id="top">置顶</i>' : ''}</div>`
+    const author = body.querySelector('bili-comment-user-info')!.attachShadow({ mode: 'open' })
+    author.innerHTML = `<div id="info">${authorIsUploader ? '<div id="user-up"></div>' : ''}</div>`
+    return { thread, body, replies: shadow.querySelector<HTMLElement>('#replies')! }
+  }
+
+  const uploader = makeThread(true, false)
+  const viewer = makeThread(false, true)
+  stop = startCommentFilter({ blockAtComments: false, onlyShowPinnedUploaderComments: true })
+  expect(section.style.display).toBe('flex')
+  expect(uploader.thread.style.display).toBe('none')
+  expect(viewer.thread.style.display).toBe('none')
+
+  list.querySelector('#spinner-container')!.remove()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(section.style.display).toBe('none')
+
+  const pin = document.createElement('i')
+  pin.id = 'top'
+  uploader.body.append(pin)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(section.style.display).toBe('flex')
+  expect(uploader.thread.style.display).toBe('')
+  expect(uploader.replies.style.display).toBe('none')
+  expect(viewer.thread.style.display).toBe('none')
+
+  feed.replaceChildren()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(section.style.display).toBe('none')
+
+  stop()
+  expect(section.style.display).toBe('flex')
+  expect(viewer.thread.style.display).toBe('')
+  expect(uploader.replies.style.display).toBe('flex')
+})
+
 function response(ids: number[], total = ids.length, ps = 30): WatchListResult {
   return {
     code: 0,

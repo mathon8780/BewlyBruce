@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { useToast } from 'vue-toastification'
 import draggable from 'vuedraggable'
 import browser from 'webextension-polyfill'
 
@@ -8,7 +7,7 @@ import Dialog from '~/components/Dialog.vue'
 import VirtualFeed from '~/components/VirtualFeed.vue'
 import { useBewlyApp } from '~/composables/useAppProvider'
 import { useFavoriteSeason } from '~/composables/useFavoriteSeason'
-import { useUndoToast } from '~/composables/useUndoToast'
+import { useNotification } from '~/composables/useNotification'
 import { useWindowedFeed } from '~/composables/useWindowedFeed'
 import { TOP_BAR_VISIBILITY_CHANGE } from '~/constants/globalEvents'
 import { settings } from '~/logic'
@@ -22,8 +21,7 @@ import { getCSRF, getUserID, openLinkToNewTab, removeHttpFromUrl } from '~/utils
 import emitter from '~/utils/mitt'
 
 const { t } = useI18n()
-const toast = useToast()
-const showUndo = useUndoToast()
+const notify = useNotification()
 
 type TransferAction = 'copy' | 'move'
 type SelectedAction = 'unfavorite' | TransferAction
@@ -40,6 +38,9 @@ const savedCategories = shallowRef<CollectedCategory[]>()
 const savingOrder = ref(false)
 const armedUnfollow = ref<{ key: string, until: number }>()
 const updatingSubscription = ref(false)
+const changingSubscriptions = new Set<string>()
+let pendingCategoryLoad = Promise.resolve()
+let pendingOrderWrite: Promise<unknown> = Promise.resolve()
 let categoryPressStartedAt = 0
 let unfollowTimer: ReturnType<typeof setTimeout> | undefined
 const selectedSaved = ref<CollectedCategory>()
@@ -239,7 +240,12 @@ onBeforeUnmount(() => {
   emitter.off(TOP_BAR_VISIBILITY_CHANGE, handleTopBarVisibility)
 })
 
-async function initData() {
+function initData() {
+  pendingCategoryLoad = loadCategories()
+  return pendingCategoryLoad
+}
+
+async function loadCategories() {
   const account = getUserID()
   if (categoriesAccount !== account) {
     categoriesAccount = account
@@ -365,12 +371,14 @@ async function reorderSavedCategories(items: CollectedCategory[]) {
   savingOrder.value = true
   savedCategories.value = items
   try {
-    await saveCategoryOrder(items, account, 'reorder')
+    const write = saveCategoryOrder(items, account, 'reorder')
+    pendingOrderWrite = write.catch(() => {})
+    await write
   }
   catch {
     if (current()) {
       savedCategories.value = orderFavoriteCategories(savedCategories.value ?? [], previous.map(categoryKey), categoryKey)
-      toast.error(t('common.operation_failed'))
+      notify.error(t('common.operation_failed'))
     }
   }
   finally {
@@ -432,7 +440,11 @@ async function unfollowSavedCategory(item: CollectedCategory) {
     return
 
   const key = categoryKey(item)
+  if (changingSubscriptions.has(`${account}:${key}`))
+    return
+  const operation = `${account}:${key}`
   const dataIsCurrent = () => alive && categoriesAccount === account && getUserID() === account
+  changingSubscriptions.add(operation)
   updatingSubscription.value = true
   try {
     await setCategoryFollowed(item, false, csrf)
@@ -440,54 +452,70 @@ async function unfollowSavedCategory(item: CollectedCategory) {
       return
 
     const previous = savedCategories.value ?? []
-    const index = previous.findIndex(category => categoryKey(category) === key)
+    const index = Math.max(0, previous.findIndex(category => categoryKey(category) === key))
     const remaining = previous.filter(category => categoryKey(category) !== key)
     savedCategories.value = remaining
     if (browseSaved.value && selectedSaved.value && categoryKey(selectedSaved.value) === key)
       void changeSavedCategory(remaining[index] ?? remaining.at(-1))
 
-    showUndo(t('favorites.unfollow_success', { title: item.title }), 'i-tabler:bookmark-off', () => restoreSubscription(item, account, previous))
+    notify.success(t('favorites.unfollow_success'), {
+      detail: item.title,
+      icon: 'i-tabler:bookmark-off',
+      undo: {
+        title: t('favorites.subscription_restored'),
+        run: () => restoreSubscription(item, account, index, remaining.slice(index).map(categoryKey)),
+      },
+    })
   }
-  catch {
-    toast.error(t('common.operation_failed'))
+  catch (cause) {
+    if (dataIsCurrent())
+      notify.error(t('common.operation_failed'), { detail: item.title, cause })
   }
   finally {
+    changingSubscriptions.delete(operation)
     updatingSubscription.value = false
   }
 }
 
-async function restoreSubscription(item: CollectedCategory, account: string, previous: CollectedCategory[]) {
+async function restoreSubscription(item: CollectedCategory, account: string, index: number, successors: string[]) {
   const csrf = getCSRF()
-  if (!csrf || account !== getUserID() || savedActionsDisabled.value) {
-    toast.error(t('common.operation_failed'))
-    return false
-  }
-  updatingSubscription.value = true
-  try {
-    await setCategoryFollowed(item, true, csrf)
-  }
-  catch {
-    toast.error(t('common.operation_failed'))
-    updatingSubscription.value = false
-    return false
-  }
+  if (!csrf || account !== getUserID())
+    return { title: t('favorites.restore_session_changed'), tone: 'warning' as const }
 
   const key = categoryKey(item)
-  const current = savedCategories.value
-  if (alive && categoriesAccount === account && getUserID() === account && current && !current.some(category => categoryKey(category) === key)) {
-    const previousKeys = previous.map(categoryKey)
-    const index = previousKeys.indexOf(key)
-    const successors = new Set(previousKeys.slice(index + 1))
-    const next = current.findIndex(category => successors.has(categoryKey(category)))
-    const restored = [...current]
-    restored.splice(next === -1 ? Math.min(index, current.length) : next, 0, previous[index] ?? item)
+  const operation = `${account}:${key}`
+  if (changingSubscriptions.has(operation))
+    throw new Error('Collection subscription change is already pending')
+  changingSubscriptions.add(operation)
+  try {
+    await setCategoryFollowed(item, true, csrf)
+    const canUpdateList = () => alive && categoriesAccount === account && getUserID() === account
+    while (canUpdateList() && (savingOrder.value || (browseSaved.value && categoriesLoading.value))) {
+      await (savingOrder.value ? pendingOrderWrite : pendingCategoryLoad)
+    }
+    const current = savedCategories.value
+    if (!canUpdateList() || !current)
+      return
+
+    const existing = current.find(category => categoryKey(category) === key)
+    const restored = current.filter(category => categoryKey(category) !== key)
+    const following = new Set(successors)
+    const next = restored.findIndex(category => following.has(categoryKey(category)))
+    restored.splice(next === -1 ? Math.min(index, restored.length) : next, 0, existing ?? item)
     savedCategories.value = restored
-    if (browseSaved.value && !selectedSaved.value)
+    if (browseSaved.value && !selectedSaved.value && !actionsDisabled.value)
       void changeSavedCategory(restored[0])
-    await saveCategoryOrder(restored, account, 'reorder').catch(() => toast.error(t('common.operation_failed')))
+    try {
+      await saveCategoryOrder(restored, account, 'reorder')
+    }
+    catch (error) {
+      console.error('Failed to save restored collection order', error)
+      return { title: t('favorites.restored_order_failed'), tone: 'warning' as const }
+    }
   }
-  updatingSubscription.value = false
-  return true
+  finally {
+    changingSubscriptions.delete(operation)
+  }
 }
 
 function measureCategoryTitle(event: Event) {
@@ -556,11 +584,11 @@ async function handlePrivacy(folder: CategoryItem) {
     favoriteCategories.value = favoriteCategories.value.map(item => item.id === folder.id ? { ...item, attr } : item)
     if (selectedCategory.value?.id === folder.id)
       selectedCategory.value = { ...selectedCategory.value, attr }
-    toast.success(t(makePrivate ? 'favorites.now_private' : 'favorites.now_public', { folder: folder.title }))
+    notify.success(t(makePrivate ? 'favorites.now_private' : 'favorites.now_public'), { detail: folder.title })
   }
   catch {
     if (alive)
-      toast.error(t('common.operation_failed'))
+      notify.error(t('common.operation_failed'), { detail: folder.title })
   }
   finally {
     isUpdating.value = false
@@ -624,13 +652,13 @@ async function handleClean() {
       throw new Error(res?.message)
     if (alive) {
       closeBatchMode()
-      toast.success(t('favorites.clean_success'))
+      notify.success(t('favorites.clean_success'), { detail: folder.title })
       reconciliation.value = { source: true }
     }
   }
   catch {
     if (alive) {
-      toast.error(t('favorites.clean_failed'))
+      notify.error(t('favorites.clean_failed'), { detail: folder.title })
       reconciliation.value = { source: true }
     }
   }
@@ -656,6 +684,7 @@ function handleTransfer() {
 
 async function runSelectedAction(action: SelectedAction, keys: string[], destinationID?: number) {
   const mediaID = selectedCategory.value?.id
+  const destinationName = destinationFolders.value.find(folder => folder.id === destinationID)?.title
   const csrf = getCSRF()
   const mid = getUserID()
   if (actionsDisabled.value || !mediaID || !csrf || !keys.length || (action !== 'unfavorite' && (!destinationID || !mid)))
@@ -690,14 +719,14 @@ async function runSelectedAction(action: SelectedAction, keys: string[], destina
     if (alive) {
       closeBatchMode()
       if (action !== 'unfavorite')
-        toast.success(t(action === 'copy' ? 'favorites.copy_success' : 'favorites.move_success', { count: completed }))
+        notify.success(t(action === 'copy' ? 'favorites.copy_success' : 'favorites.move_success', { count: completed }), { detail: destinationName })
     }
   }
   catch {
     if (alive) {
       closeTransferDialog()
       unconfirmed.forEach(key => selectedKeys.delete(key))
-      toast.error(t(unconfirmed.length ? 'favorites.batch_unconfirmed' : 'favorites.batch_failed', { completed, count: keys.length }))
+      notify.error(t(unconfirmed.length ? 'favorites.batch_unconfirmed' : 'favorites.batch_failed', { completed, count: keys.length }))
     }
   }
   finally {
@@ -732,7 +761,7 @@ async function reconcileFolders() {
   }
   catch {
     if (alive)
-      toast.error(t('favorites.refresh_failed'))
+      notify.error(t('favorites.refresh_failed'))
   }
 }
 

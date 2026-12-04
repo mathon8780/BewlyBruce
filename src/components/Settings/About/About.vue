@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { useToast } from 'vue-toastification'
 import browser from 'webextension-polyfill'
 
+import { useNotification } from '~/composables/useNotification'
 import { originalSettings, settings } from '~/logic'
 import { parseSettings } from '~/logic/settings'
 import { cleanupWallpapers, wallpaperBytes } from '~/logic/wallpaperStorage'
@@ -10,7 +10,7 @@ import { cleanupWallpapers, wallpaperBytes } from '~/logic/wallpaperStorage'
 import { displayName, version } from '../../../../package.json'
 
 const { t } = useI18n()
-const toast = useToast()
+const notify = useNotification()
 const imageBytes = ref(0)
 async function clearUnusedWallpapers() {
   await settings.flush()
@@ -40,8 +40,8 @@ async function handleImportSettings(event: Event) {
     settings.value = imported
     await settings.flush({ recoverInvalid: true })
   }
-  catch (error) {
-    toast.error(String(error))
+  catch (cause) {
+    notify.error(t('common.import_failed'), { detail: file.name, cause })
   }
 }
 
@@ -63,8 +63,8 @@ async function handleResetSettings() {
   try {
     await settings.flush({ recoverInvalid: true })
   }
-  catch {
-    toast.error(t('common.operation_failed'))
+  catch (cause) {
+    notify.error(t('common.operation_failed'), { detail: t('settings.reset_settings'), cause })
   }
 }
 </script>

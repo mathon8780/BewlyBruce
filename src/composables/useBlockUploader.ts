@@ -1,35 +1,39 @@
 import { useI18n } from 'vue-i18n'
-import { useToast } from 'vue-toastification'
 
-import { useUndoToast } from '~/composables/useUndoToast'
+import { useNotification } from '~/composables/useNotification'
 import { updateBlockedUploader } from '~/logic/blockedUploaders'
 import { normalizeUploaderMid } from '~/utils/blockedUploaders'
 
 export function useBlockUploader() {
   const { t } = useI18n()
-  const toast = useToast()
-  const showUndo = useUndoToast()
+  const notify = useNotification()
 
   return async (mid: unknown, name = '', avatar?: string) => {
     const id = normalizeUploaderMid(mid)
     if (!id)
       return
+    const detail = name || `UID ${id}`
     try {
-      if (await updateBlockedUploader(id, name, avatar)) {
-        showUndo(t('video_card.uploader_blocked', { name: name || `UID ${id}` }), 'i-mingcute:user-x-line', async () => {
-          try {
-            await updateBlockedUploader(id, null)
-            return true
-          }
-          catch {
-            toast.error(t('common.operation_failed'))
-            return false
-          }
+      const result = await updateBlockedUploader({ mid: id, name, avatar })
+      if (result.status === 'blocked') {
+        notify.success(t('video_card.uploader_blocked'), {
+          detail,
+          icon: 'i-mingcute:user-x-line',
+          undo: {
+            title: t('video_card.uploader_restored'),
+            async run() {
+              const outcome = await updateBlockedUploader({ mid: id, name: null, expectedOperationId: result.operationId })
+              if (outcome.status === 'already-unblocked')
+                return { title: t('video_card.uploader_already_unblocked'), tone: 'success' }
+              if (outcome.status === 'changed')
+                return { title: t('video_card.uploader_block_changed'), tone: 'warning' }
+            },
+          },
         })
       }
     }
-    catch {
-      toast.error(t('common.operation_failed'))
+    catch (cause) {
+      notify.error(t('common.operation_failed'), { detail, cause })
     }
   }
 }

@@ -2,9 +2,9 @@
 import { Icon } from '@iconify/vue'
 import { onKeyStroke } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { useToast } from 'vue-toastification'
 
 import type { Video } from '~/components/VideoCard/types'
+import { useNotification } from '~/composables/useNotification'
 import { accessKey } from '~/logic'
 import { Type as ThreePointV2Type } from '~/models/video/appForYou'
 import api from '~/utils/api'
@@ -22,7 +22,7 @@ const emit = defineEmits<{
 
 const showDislikeDialog = defineModel<boolean>()
 
-const toast = useToast()
+const notify = useNotification()
 const { t } = useI18n()
 
 const loadingDislikeDialog = ref<boolean>(false)
@@ -35,11 +35,12 @@ function closeDislikeDialog() {
 
 function handleAppDislike() {
   if (!accessKey.value) {
-    toast.warning(t('auth.auth_access_key_first'))
+    notify.warning(t('auth.auth_access_key_first'))
     return
   }
 
   loadingDislikeDialog.value = true
+  const detail = props.video?.title
   const params = {
     access_key: accessKey.value,
     goto: props.video?.goto,
@@ -58,13 +59,11 @@ function handleAppDislike() {
     sign: getTvSign(params),
   })
     .then((res) => {
-      if (res.code === 0) {
-        emit('removed', { dislikeReasonId: selectedDislikeReason.value })
-      }
-      else {
-        toast.error(res.message)
-      }
+      if (res.code !== 0)
+        throw new Error(res.message)
+      emit('removed', { dislikeReasonId: params.reason_id })
     })
+    .catch(cause => notify.error(t('common.operation_failed'), { detail, cause }))
     .finally(() => {
       loadingDislikeDialog.value = false
     })

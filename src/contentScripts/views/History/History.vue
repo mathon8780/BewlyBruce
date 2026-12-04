@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { formatDate } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { useToast } from 'vue-toastification'
 
 import VirtualFeed from '~/components/VirtualFeed.vue'
 import { useBewlyApp } from '~/composables/useAppProvider'
+import { useNotification } from '~/composables/useNotification'
 import { provideVideoCardState } from '~/composables/useVideoCardState'
 import { filterBlockedUploaders } from '~/logic/blockedUploaders'
 import { shouldHideChargeExclusive } from '~/logic/chargeExclusive'
@@ -18,7 +18,7 @@ import { calcCurrentTime } from '~/utils/dataFormatter'
 import { getCSRF, removeHttpFromUrl } from '~/utils/main'
 
 const { t } = useI18n()
-const toast = useToast()
+const notify = useNotification()
 const { setActivatedCover } = useMainStore()
 
 const isLoading = ref(false)
@@ -164,7 +164,7 @@ async function runHistoryAction(action: () => Promise<{ code: number, message?: 
   }
   catch {
     if (alive)
-      toast.error(t('common.operation_failed'))
+      notify.error(t('common.operation_failed'))
   }
   finally {
     isUpdating.value = false
@@ -235,7 +235,7 @@ async function getHistoryPauseStatus() {
   }
   catch {
     if (alive)
-      toast.error(t('common.load_failed'))
+      notify.error(t('common.load_failed'))
   }
 }
 

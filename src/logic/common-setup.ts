@@ -2,7 +2,7 @@ import 'vue-toastification/dist/index.css'
 
 import { createPinia } from 'pinia'
 import type { App } from 'vue'
-import Toast, { POSITION } from 'vue-toastification'
+import Toast from 'vue-toastification'
 
 import components from '~/components'
 import { settings, settingsReady } from '~/logic/storage'
@@ -28,7 +28,6 @@ export async function setupApp(app: App, context: 'content-script' | 'popup' | '
     transition: 'Vue-Toastification__fade',
     maxToasts: 20,
     newestOnTop: true,
-    position: POSITION.TOP_RIGHT,
   })
   app.use(components)
   app.use(pinia)

@@ -1,23 +1,23 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { useToast } from 'vue-toastification'
 
+import { useNotification } from '~/composables/useNotification'
 import { blockedUploaders, updateBlockedUploader } from '~/logic/blockedUploaders'
 
 import SettingsItemGroup from '../../components/SettingsItemGroup.vue'
 
 const { t } = useI18n()
-const toast = useToast()
+const notify = useNotification()
 const pending = reactive(new Set<string>())
 const entries = computed(() => Object.entries(blockedUploaders.value))
 
 async function unblock(mid: string) {
   pending.add(mid)
   try {
-    await updateBlockedUploader(mid, null)
+    await updateBlockedUploader({ mid, name: null })
   }
-  catch {
-    toast.error(t('common.operation_failed'))
+  catch (cause) {
+    notify.error(t('common.operation_failed'), { detail: blockedUploaders.value[mid]?.name || `UID ${mid}`, cause })
   }
   finally {
     pending.delete(mid)

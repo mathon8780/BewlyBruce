@@ -2,8 +2,8 @@
 import { onKeyStroke, useDebounceFn } from '@vueuse/core'
 import DOMPurify from 'dompurify'
 import { useI18n } from 'vue-i18n'
-import { useToast } from 'vue-toastification'
 
+import { useNotification } from '~/composables/useNotification'
 import { settings } from '~/logic'
 import api from '~/utils/api'
 import { findLeafActiveElement } from '~/utils/element'
@@ -24,7 +24,7 @@ defineProps<{
 }>()
 
 const { t } = useI18n()
-const toast = useToast()
+const notify = useNotification()
 const keywordRef = ref<HTMLInputElement>()
 const isFocus = ref(false)
 const keyword = ref('')
@@ -129,7 +129,7 @@ async function updateHistory(action: () => Promise<HistoryItem[]>) {
   }
   catch {
     if (!disposed)
-      toast.error(t('search_bar.history_sync_failed'))
+      notify.error(t('search_bar.history_sync_failed'))
   }
   finally {
     pendingHistoryWrites--

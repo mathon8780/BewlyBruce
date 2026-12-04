@@ -18,21 +18,34 @@ const show = ref(false)
 const headerShow = ref(true)
 const iframeRef = ref<HTMLIFrameElement | null>(null)
 const currentUrl = ref(props.url)
-const showIframe = ref(false)
-const removeTopBarClassInjected = ref(false)
+const frameStatus = ref<'loading' | 'ready' | 'fallback'>('loading')
 const isEscPressed = ref(false)
 let frameListeners: AbortController | undefined
+let loadTimer: number | undefined
 let escTimer: ReturnType<typeof setTimeout>
 let closeTimer: ReturnType<typeof setTimeout>
 
+function beginFrameLoad() {
+  frameListeners?.abort()
+  window.clearTimeout(loadTimer)
+  currentUrl.value = props.url
+  frameStatus.value = 'loading'
+  loadTimer = window.setTimeout(() => {
+    frameStatus.value = 'fallback'
+  }, 12000)
+}
+
 onMounted(() => {
   history.pushState(null, '', props.url)
+  beginFrameLoad()
   show.value = true
 })
 
+watch(() => props.url, beginFrameLoad)
+
 function syncFrameUrl() {
   const url = iframeRef.value?.contentDocument?.URL
-  if (!url || url === 'about:blank')
+  if (!url || new URL(url).origin !== location.origin)
     return
   currentUrl.value = url
   // 子页面导航已进入浏览器历史，只同步地址栏。
@@ -41,19 +54,29 @@ function syncFrameUrl() {
 }
 
 function onFrameLoad() {
-  const frame = iframeRef.value!
-  frameListeners?.abort()
-  showIframe.value = true
-  if (!frame.contentDocument || !frame.contentWindow)
+  const frame = iframeRef.value
+  if (!show.value || !frame)
     return
+
+  frameListeners?.abort()
+  const { contentDocument, contentWindow } = frame
+  if (contentDocument?.URL === 'about:blank')
+    return
+
+  window.clearTimeout(loadTimer)
+  if (!contentDocument || !contentWindow || new URL(contentDocument.URL).origin !== location.origin) {
+    frameStatus.value = 'fallback'
+    return
+  }
+
+  frameStatus.value = 'ready'
   syncFrameUrl()
   frameListeners = new AbortController()
   const options = { signal: frameListeners.signal }
   for (const event of ['historyChange', 'popstate', 'hashchange'])
-    frame.contentWindow.addEventListener(event, syncFrameUrl, options)
-  frame.contentWindow.addEventListener('keydown', onFrameKey, options)
-  frame.contentDocument.documentElement.classList.add('remove-top-bar-without-placeholder')
-  removeTopBarClassInjected.value = true
+    contentWindow.addEventListener(event, syncFrameUrl, options)
+  contentWindow.addEventListener('keydown', onFrameKey, options)
+  contentDocument.documentElement.classList.add('remove-top-bar-without-placeholder')
   frame.focus()
 }
 
@@ -88,6 +111,7 @@ function handleClose() {
   if (!show.value)
     return
   frameListeners?.abort()
+  window.clearTimeout(loadTimer)
   show.value = false
   headerShow.value = false
   closeTimer = setTimeout(() => emit('close'), 300)
@@ -95,6 +119,7 @@ function handleClose() {
 
 onBeforeUnmount(() => {
   frameListeners?.abort()
+  window.clearTimeout(loadTimer)
   clearTimeout(escTimer)
   clearTimeout(closeTimer)
   if (location.href === currentUrl.value || location.href === new URL(props.url, openerUrl).href)
@@ -175,24 +200,22 @@ function handleOpenInNewTab() {
         w-full
         h-full
       >
-        <Transition name="fade">
-          <iframe
-            v-if="show"
-            v-show="showIframe"
-            ref="iframeRef"
-            :src="props.url"
-            :style="{
-              // Prevent top bar shaking when before the remove-top-bar-without-placeholder class is injected
-              top: !removeTopBarClassInjected ? `calc(-1 * var(--bew-top-bar-height))` : '0',
-            }"
-            frameborder="0"
-            pointer-events-auto
-            pos="relative left-0"
-            w-full
-            h-full
-            @load="onFrameLoad"
-          />
-        </Transition>
+        <iframe
+          ref="iframeRef"
+          :src="props.url"
+          :style="{ top: frameStatus === 'loading' ? 'calc(-1 * var(--bew-top-bar-height))' : '0' }"
+          frameborder="0"
+          pointer-events-auto
+          pos="relative left-0"
+          w-full
+          h-full
+          @load="onFrameLoad"
+        />
+        <div v-if="frameStatus !== 'ready'" role="status" pos="absolute inset-0" flex="~ items-center justify-center" pointer-events-none>
+          <span bg="$bew-elevated-solid" rounded="$bew-radius" px-4 py-2>
+            {{ frameStatus === 'loading' ? $t('common.loading') : $t('iframe_drawer.load_fallback') }}
+          </span>
+        </div>
       </div>
     </Transition>
   </div>

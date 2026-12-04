@@ -2,6 +2,7 @@
 import { onKeyStroke } from '@vueuse/core'
 
 import { useBewlyApp } from '~/composables/useAppProvider'
+import { useModalFocus } from '~/composables/useModalFocus'
 import { settings } from '~/logic'
 
 const props = defineProps<{
@@ -10,17 +11,16 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'close'): void }>()
 const { mainAppRef } = useBewlyApp()
 const show = ref(false)
-const drawerRef = ref<HTMLElement>()
+const windowRef = ref<HTMLElement>()
+useModalFocus(windowRef, { escapeDeactivates: false })
 const iframeRef = ref<HTMLIFrameElement>()
 const showIframe = ref(false)
 const currentUrl = computed(() => props.url || 'https://message.bilibili.com/')
 const isEscPressed = ref(false)
 let escPressedTimer: ReturnType<typeof setTimeout> | undefined
 
-onMounted(async () => {
+onMounted(() => {
   show.value = true
-  await nextTick()
-  drawerRef.value?.focus()
 })
 onBeforeUnmount(() => clearTimeout(escPressedTimer))
 
@@ -35,7 +35,7 @@ function handleOpenInNewTab() {
     url = iframeRef.value?.contentWindow?.location.href || url
   }
   catch {
-    // 跨域时沿用当前抽屉的通知地址。
+    // 跨域时沿用打开浮窗时的通知地址。
   }
   window.open(url, '_blank')
   handleClose()
@@ -60,42 +60,44 @@ onKeyStroke('Escape', (event) => {
   <Teleport :to="mainAppRef">
     <div
       :style="{ pointerEvents: show ? 'auto' : 'none' }"
-      pos="fixed top-0 left-0" of-hidden w-full h-full
+      pos="fixed inset-0" flex justify-end of-clip p-12px
       z-999999
     >
       <!-- Mask -->
-      <Transition name="fade">
+      <Transition name="notifications-mask">
         <div
           v-if="show"
-          pos="absolute bottom-0 left-0" w-full h-full bg="black opacity-60"
+          pos="absolute inset-0" bg="black opacity-40"
           @click="handleClose"
         />
       </Transition>
 
-      <Transition name="drawer" @after-leave="emit('close')">
+      <Transition name="notifications-window" @after-leave="emit('close')">
         <div
           v-show="show"
-          ref="drawerRef"
+          ref="windowRef"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="$t('topbar.notifications')"
           tabindex="-1"
-          pos="absolute top-0 right-0" of-hidden bg="$bew-bg"
-          w="xl:70vw lg:80vw md:100vw 100vw" max-w-1400px h-full
+          class="notifications-window"
+          pos="relative" flex="~ col" of-hidden bg="$bew-elevated-solid"
+          rounded="$bew-radius" border="1 $bew-border-color"
+          w-full max-w-896px
         >
           <div
-            pos="fixed top-0 right-0" z-10 flex="~ items-center justify-between gap-2"
-            w-inherit max-w-inherit h="$bew-top-bar-height"
-            m-auto px-4
-            pointer-events-none
+            flex="~ wrap shrink-0 items-center justify-between gap-2"
+            min-h="$bew-top-bar-height" px-4 py-2 border="b $bew-border-color"
           >
             <h3 text="xl" fw-bold>
               {{ $t('topbar.notifications') }}
             </h3>
-            <div flex="~ items-center gap-2">
+            <div flex="~ wrap items-center gap-2">
               <Button
                 style="
                   --b-button-color: var(--bew-elevated-solid);
                   --b-button-color-hover: var(--bew-elevated-solid-hover);
                 "
-                pointer-events-auto
                 shadow="!$bew-shadow-1"
                 @click="handleOpenInNewTab"
               >
@@ -103,9 +105,6 @@ onKeyStroke('Escape', (event) => {
                   <i i-mingcute:external-link-line />
                 </template>
                 {{ $t('iframe_drawer.open_in_new_tab') }}
-              <!-- <div flex="~">
-            <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>T</kbd>
-          </div> -->
               </Button>
               <Button
                 v-if="!isEscPressed"
@@ -113,7 +112,6 @@ onKeyStroke('Escape', (event) => {
                   --b-button-color: var(--bew-elevated-solid);
                   --b-button-color-hover: var(--bew-elevated-solid-hover);
                 "
-                pointer-events-auto
                 shadow="!$bew-shadow-1"
                 @click="handleClose"
               >
@@ -138,27 +136,21 @@ onKeyStroke('Escape', (event) => {
             </div>
           </div>
 
-          <Transition name="fade">
-            <Loading
-              v-if="!showIframe"
-              pos="absolute top-0 right-0" of-hidden
-              w-full h-full
-            />
-          </Transition>
-
-          <Transition name="fade">
-            <!-- Iframe -->
-            <iframe
-              v-show="showIframe"
-              ref="iframeRef"
-              :src="currentUrl"
-              frameborder="0"
-              pointer-events-auto
-              pos="relative right-0"
-              w-inherit
-              max-w-inherit h-full @load="showIframe = true"
-            />
-          </Transition>
+          <div pos="relative" flex-1 min-h-0 of-hidden>
+            <Transition name="fade">
+              <Loading v-if="!showIframe" pos="absolute inset-0" w-full h-full />
+            </Transition>
+            <Transition name="fade">
+              <iframe
+                v-show="showIframe"
+                ref="iframeRef"
+                :src="currentUrl"
+                :title="$t('topbar.notifications')"
+                pos="absolute inset-0" w-full h-full border-0
+                @load="showIframe = true"
+              />
+            </Transition>
+          </div>
         </div>
       </Transition>
     </div>
@@ -166,13 +158,50 @@ onKeyStroke('Escape', (event) => {
 </template>
 
 <style lang="scss" scoped>
-.drawer-enter-active,
-.drawer-leave-active {
-  transition: transform 0.3s;
+.notifications-window {
+  box-shadow: var(--bew-shadow-4), var(--bew-shadow-edge-glow-2);
+  transform-origin: right center;
 }
 
-.drawer-enter-from,
-.drawer-leave-to {
-  transform: translateX(100%);
+.notifications-window-enter-active,
+.notifications-mask-enter-active {
+  transition-duration: 280ms;
+  transition-timing-function: cubic-bezier(0.42, 0, 0.2, 1);
+}
+
+.notifications-window-leave-active,
+.notifications-mask-leave-active {
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.65, 1);
+}
+
+.notifications-window-enter-active,
+.notifications-window-leave-active {
+  transition-property: opacity, transform;
+}
+
+.notifications-mask-enter-active,
+.notifications-mask-leave-active {
+  transition-property: opacity;
+}
+
+.notifications-window-enter-from,
+.notifications-window-leave-to {
+  opacity: 0;
+  transform: translateX(10px) scale(0.99);
+}
+
+.notifications-mask-enter-from,
+.notifications-mask-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notifications-window-enter-active,
+  .notifications-window-leave-active,
+  .notifications-mask-enter-active,
+  .notifications-mask-leave-active {
+    transition: none;
+  }
 }
 </style>

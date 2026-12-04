@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { useToast } from 'vue-toastification'
+import { useI18n } from 'vue-i18n'
 
+import { useNotification } from '~/composables/useNotification'
 import { WALLPAPERS } from '~/constants/imgs'
 import { settings } from '~/logic'
 import { persistWallpaper } from '~/logic/wallpaperStorage'
@@ -15,7 +16,8 @@ interface Props {
   type: 'global' | 'searchPage'
 }
 const uploadWallpaperRef = ref(null)
-const toast = useToast()
+const notify = useNotification()
+const { t } = useI18n()
 
 const isGlobal = computed(() => props.type === 'global')
 const isBuildInWallpaper = computed(() => {
@@ -82,7 +84,7 @@ function handleUploadWallpaper(e: Event) {
           url: base64,
         }
       })
-      .catch(error => toast.error(String(error)))
+      .catch(cause => notify.error(t('settings.wallpaper_upload_failed'), { detail: file.name, cause }))
   })
 }
 

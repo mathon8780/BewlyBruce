@@ -13,10 +13,11 @@ import { compareVersions, injectCSS, isHomePage, isInIframe, isVideoOrBangumiPag
 
 import { version } from '../../package.json'
 import { startChargeExclusiveFilter } from './chargeExclusiveFilter'
-import { startCommentFilter } from './commentFilter'
+import { commentSectionSelector, startCommentFilter } from './commentFilter'
 import { mirrorExtensionStyles } from './extensionStyles'
 import { supportsContentScript } from './pageScope'
 import { startPlaybackFocus } from './playbackFocus'
+import { stabilizeWebFullscreen } from './webFullscreen'
 
 const isFirefox: boolean = /Firefox/i.test(navigator.userAgent)
 
@@ -58,22 +59,31 @@ export async function start() {
   if (!isSupportedPages() && !isSupportedIframePages())
     return
   const disposeDarkTheme = initializeDarkTheme()
+  const disposeWebFullscreen = isVideoOrBangumiPage() ? stabilizeWebFullscreen() : undefined
   const playbackFocus = startPlaybackFocus(settings.value)
   const stopPlaybackWatch = watch(
     () => [settings.value.blockRelatedVideos, settings.value.blockAdsAndPromotions],
     () => playbackFocus.update(settings.value),
   )
   const stopCommentWatch = watch(
-    () => settings.value.blockAtComments,
-    (enabled, _, onCleanup) => {
-      if (enabled && isVideoOrBangumiPage())
-        onCleanup(startCommentFilter())
+    [() => settings.value.hideVideoComments, () => settings.value.onlyShowPinnedUploaderComments, () => settings.value.blockAtComments],
+    ([hideVideoComments, onlyShowPinnedUploaderComments, blockAtComments], _, onCleanup) => {
+      if (!isVideoOrBangumiPage())
+        return
+      if (hideVideoComments) {
+        const style = injectCSS(`${commentSectionSelector} { display: none !important; }`)
+        onCleanup(() => style.remove())
+      }
+      else if (blockAtComments || onlyShowPinnedUploaderComments) {
+        onCleanup(startCommentFilter({ blockAtComments, onlyShowPinnedUploaderComments }))
+      }
     },
     { immediate: true },
   )
   window.addEventListener('pagehide', (event) => {
     if (!event.persisted) {
       disposeDarkTheme()
+      disposeWebFullscreen?.()
       stopCommentWatch()
       stopPlaybackWatch()
       playbackFocus.dispose()

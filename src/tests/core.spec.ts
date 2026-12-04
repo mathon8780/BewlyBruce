@@ -12,6 +12,7 @@ import { homeTabs, resolveHomeTabVisibility } from '~/contentScripts/views/Home/
 import { HomeSubPage } from '~/contentScripts/views/Home/types'
 import { originalSettings, parseSettings } from '~/logic/settings'
 import { wallpaperSettingsSerializer } from '~/logic/wallpaperStorage'
+import type { BlockedUploaderUpdate } from '~/utils/blockedUploaders'
 import { BLOCKED_UPLOADERS_KEY, normalizeUploaderMid, readBlockedUploaders } from '~/utils/blockedUploaders'
 import { boundedBackfill } from '~/utils/boundedPagination'
 import { compileFilterKeywords } from '~/utils/filterRules'
@@ -89,18 +90,32 @@ beforeEach(() => {
 
 it('serializes local uploader blocks without losing concurrent additions', async () => {
   setupStorageMessages()
-  const update = (mid: string, name: string | null, avatar?: string) => extension.messages[0]({ blockedUploaderUpdate: { mid, name, avatar } })
+  const update = (blockedUploaderUpdate: BlockedUploaderUpdate) => extension.messages[0]({ blockedUploaderUpdate })
   const largeMid = '9007199254740993'
   expect(normalizeUploaderMid(42)).toBe('42')
   expect(normalizeUploaderMid(Number(largeMid))).toBeUndefined()
   expect(normalizeUploaderMid(largeMid)).toBe(largeMid)
 
-  await expect(Promise.all([update('42', 'A', '//i0.hdslb.com/face/avatar.jpg'), update(largeMid, 'B')])).resolves.toEqual([true, true])
-  await expect(update('42', 'Renamed')).resolves.toBe(false)
-  await expect(update('__proto__', 'Invalid')).resolves.toBe(false)
-  expect(extension.values[BLOCKED_UPLOADERS_KEY]).toEqual({ 42: { name: 'A', avatar: 'https://i0.hdslb.com/face/avatar.jpg' }, [largeMid]: { name: 'B' } })
-  await expect(update('42', null)).resolves.toBe(true)
-  expect(extension.values[BLOCKED_UPLOADERS_KEY]).toEqual({ [largeMid]: { name: 'B' } })
+  await expect(Promise.all([
+    update({ mid: '42', name: 'A', avatar: '//i0.hdslb.com/face/avatar.jpg' }),
+    update({ mid: largeMid, name: 'B' }),
+  ])).resolves.toEqual([
+    { status: 'blocked', operationId: expect.any(String) },
+    { status: 'blocked', operationId: expect.any(String) },
+  ])
+  await expect(update({ mid: '42', name: 'Renamed' })).resolves.toEqual({ status: 'already-blocked' })
+  const blocks = readBlockedUploaders(extension.values[BLOCKED_UPLOADERS_KEY])
+  expect(blocks['42']).toMatchObject({ name: 'A', avatar: 'https://i0.hdslb.com/face/avatar.jpg' })
+  const operationId = blocks['42'].operationId!
+  await expect(update({ mid: '42', name: null })).resolves.toEqual({ status: 'unblocked' })
+  await expect(update({ mid: '42', name: null, expectedOperationId: operationId })).resolves.toEqual({ status: 'already-unblocked' })
+  await expect(update({ mid: '42', name: 'Blocked again' })).resolves.toEqual({ status: 'blocked', operationId: expect.any(String) })
+  const replacement = readBlockedUploaders(extension.values[BLOCKED_UPLOADERS_KEY])['42']
+  expect(replacement.operationId).not.toBe(operationId)
+  await expect(update({ mid: '42', name: null, expectedOperationId: operationId })).resolves.toEqual({ status: 'changed' })
+  expect(readBlockedUploaders(extension.values[BLOCKED_UPLOADERS_KEY])['42']).toEqual(replacement)
+  await expect(update({ mid: '42', name: null, expectedOperationId: replacement.operationId })).resolves.toEqual({ status: 'unblocked' })
+  expect(extension.values[BLOCKED_UPLOADERS_KEY]).toEqual({ [largeMid]: blocks[largeMid] })
   expect(extension.values.settings).toBeUndefined()
 })
 

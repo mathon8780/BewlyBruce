@@ -7,6 +7,7 @@ import { renderToString } from 'vue/server-renderer'
 import { startCommentFilter } from '~/contentScripts/commentFilter'
 import type { PlaybackFocusOptions } from '~/contentScripts/playbackFocus'
 import { startPlaybackFocus } from '~/contentScripts/playbackFocus'
+import { stabilizeWebFullscreen } from '~/contentScripts/webFullscreen'
 import { originalSettings, parseSettings } from '~/logic/settings'
 
 // Vitest 默认将 CSS 导入替换为空串，这里读取实际样式验证显示行为。
@@ -59,17 +60,23 @@ it('disables recommendations by default and drops the removed collapse settings 
   expect(vi.getTimerCount()).toBe(0)
 })
 
-it('hides the new Watch Later recommendations and selects pause after playback', async () => {
+it('hides Watch Later recommendations and waits for media metadata before changing autoplay', async () => {
   navigate('/list/watchlater')
   document.body.innerHTML = '<aside class="playlist-container--right"><div class="action-list-container">稍后再看</div><div class="recommend-list-container">相关推荐</div></aside>'
   const controller = start({ blockRelatedVideos: true })
   expect(getComputedStyle(document.querySelector('.recommend-list-container')!).display).toBe('none')
   expect(getComputedStyle(document.querySelector('.action-list-container')!).display).not.toBe('none')
 
-  document.body.insertAdjacentHTML('beforeend', '<div class="bpx-player-ctrl-setting-handoff"><input type="radio" class="bui-radio-input" name="handoff" value="0" checked><input type="radio" class="bui-radio-input" name="handoff" value="2"></div>')
+  document.body.insertAdjacentHTML('beforeend', '<div class="bpx-player-container"><video></video><div class="bpx-player-ctrl-setting-handoff"><input type="radio" class="bui-radio-input" name="handoff" value="0" checked><input type="radio" class="bui-radio-input" name="handoff" value="2"></div></div>')
   const automatic = document.querySelector<HTMLInputElement>('input[value="0"]')!
   const pause = document.querySelector<HTMLInputElement>('input[value="2"]')!
+  const video = document.querySelector('video')!
   await Promise.resolve()
+  expect(automatic.checked).toBe(true)
+  expect(pause.checked).toBe(false)
+
+  Object.defineProperty(video, 'readyState', { value: HTMLMediaElement.HAVE_METADATA })
+  video.dispatchEvent(new Event('loadedmetadata'))
   expect(pause.checked).toBe(true)
   expect(automatic.checked).toBe(false)
 
@@ -87,6 +94,45 @@ it('turns off the normal video recommendation switch through its native control'
   const controller = start({ blockRelatedVideos: true })
   controller.update({ ...defaults, blockRelatedVideos: true })
   expect(click).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the web fullscreen height through a brief resize and applies a sustained resize', () => {
+  document.body.innerHTML = '<div id="bilibili-player" class="mode-webscreen"><div class="bpx-player-container" data-screen="web"></div></div>'
+  const root = document.documentElement
+  const height = () => root.style.getPropertyValue('--bewly-web-fullscreen-height')
+  vi.stubGlobal('innerWidth', 1827)
+  vi.stubGlobal('innerHeight', 1131)
+  vi.stubGlobal('visualViewport', undefined)
+  const resize = (height: number, width = 1827) => {
+    vi.stubGlobal('innerWidth', width)
+    vi.stubGlobal('innerHeight', height)
+    window.dispatchEvent(new Event('resize'))
+  }
+
+  const stop = stabilizeWebFullscreen()
+  try {
+    resize(1172)
+    vi.advanceTimersByTime(80)
+    expect(height()).toBe('1131px')
+    resize(1131)
+    vi.advanceTimersByTime(200)
+    expect(height()).toBe('1131px')
+
+    resize(1172)
+    vi.advanceTimersByTime(200)
+    expect(height()).toBe('1172px')
+
+    resize(900, 1500)
+    expect(height()).toBe('900px')
+
+    document.querySelector('.bpx-player-container')!.setAttribute('data-screen', 'full')
+    resize(1000, 1500)
+    expect(height()).toBe('1000px')
+  }
+  finally {
+    stop()
+  }
+  expect(height()).toBe('')
 })
 
 it('toggles activity items independently, covers late items and preserves other resources and native content', () => {

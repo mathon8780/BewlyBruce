@@ -22,6 +22,12 @@ import SettingsItemGroup from '../../components/SettingsItemGroup.vue'
       <SettingsItem :title="$t('settings.block_related_videos')" :desc="$t('settings.block_related_videos_desc')">
         <Radio v-model="settings.blockRelatedVideos" />
       </SettingsItem>
+      <SettingsItem :title="$t('settings.hide_video_comments')">
+        <Radio v-model="settings.hideVideoComments" />
+      </SettingsItem>
+      <SettingsItem :title="$t('settings.only_show_pinned_uploader_comments')">
+        <Radio v-model="settings.onlyShowPinnedUploaderComments" />
+      </SettingsItem>
     </SettingsItemGroup>
   </div>
 </template>

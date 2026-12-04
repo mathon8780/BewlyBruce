@@ -21,8 +21,8 @@ const FavoritesPop = lazyComponent(() => import('./components/FavoritesPop.vue')
 const HistoryPop = lazyComponent(() => import('./components/HistoryPop.vue'))
 const MomentsPop = lazyComponent(() => import('./components/MomentsPop.vue'))
 const MorePop = lazyComponent(() => import('./components/MorePop.vue'))
-const NotificationsDrawer = lazyComponent(() => import('./components/NotificationsDrawer.vue'))
 const NotificationsPop = lazyComponent(() => import('./components/NotificationsPop.vue'))
+const NotificationsWindow = lazyComponent(() => import('./components/NotificationsWindow.vue'))
 const UploadPop = lazyComponent(() => import('./components/UploadPop.vue'))
 const UserPanelPop = lazyComponent(() => import('./components/UserPanelPop.vue'))
 const WatchLaterPop = lazyComponent(() => import('./components/WatchLaterPop.vue'))
@@ -47,10 +47,6 @@ const { isOutside: isOutsideTopBar } = useMouseInElement(headerTarget)
 
 const scrollTop = ref<number>(0)
 const oldScrollTop = ref<number>(0)
-
-const drawerVisible = reactive({
-  notifications: false,
-})
 
 const isSearchPage = computed((): boolean => {
   if (/https?:\/\/search.bilibili.com\/.*$/.test(location.href))
@@ -205,7 +201,6 @@ const topBarItemElements: Record<keyof typeof popupVisible, Ref<HTMLElement | un
 }
 
 const avatarTransformer = setupTopBarItemTransformer('userPanel')
-const notificationsTransformer = setupTopBarItemTransformer('notifications')
 const momentsTransformer = setupTopBarItemTransformer('moments')
 const favoritesTransformer = setupTopBarItemTransformer('favorites')
 const historyTransformer = setupTopBarItemTransformer('history')
@@ -355,12 +350,17 @@ function handleScroll() {
   oldScrollTop.value = scrollTop.value
 }
 
-const notificationsDrawerUrl = ref<string>('https://message.bilibili.com/')
-function handleNotificationsItemClick(item: { name: string, url: string, unreadCount: number, icon: string }) {
-  if (settings.value.openNotificationsPageAsDrawer) {
-    drawerVisible.notifications = true
-    notificationsDrawerUrl.value = item.url
-  }
+const notificationsHomeUrl = 'https://message.bilibili.com/'
+const notificationsWindowUrl = ref<string>()
+
+function openNotificationsWindow(url: string) {
+  closeAllTopBarPopup()
+  notificationsWindowUrl.value = url
+}
+
+function handleNotificationsClick(event: MouseEvent) {
+  event.stopPropagation()
+  openNotificationsWindow(notificationsHomeUrl)
 }
 // #endregion
 
@@ -768,23 +768,23 @@ defineExpose({
                   </template>
 
                   <ALink
-                    :href="settings.openNotificationsPageAsDrawer ? undefined : 'https://message.bilibili.com'"
+                    :href="notificationsHomeUrl"
                     :class="{ 'white-icon': forceWhiteIcon }"
                     :title="$t('topbar.notifications')"
                     type="topBar"
                     :custom-click-event="settings.openNotificationsPageAsDrawer"
-                    @click="drawerVisible.notifications = true"
+                    @click="handleNotificationsClick"
                   >
                     <div i-tabler:bell />
                   </ALink>
 
-                  <Transition name="slide-in">
+                  <Transition name="channels-popover">
                     <NotificationsPop
                       v-if="popupVisible.notifications"
-                      :ref="(element: unknown) => (notificationsTransformer = element as HTMLElement)"
                       class="bew-popover"
+                      pos="top-50px right-0"
                       @click.stop="() => {}"
-                      @item-click="handleNotificationsItemClick"
+                      @item-click="openNotificationsWindow($event.url)"
                     />
                   </Transition>
                 </div>
@@ -845,10 +845,10 @@ defineExpose({
         </div>
       </main>
 
-      <NotificationsDrawer
-        v-if="settings.openNotificationsPageAsDrawer && drawerVisible.notifications"
-        :url="notificationsDrawerUrl"
-        @close="drawerVisible.notifications = false"
+      <NotificationsWindow
+        v-if="settings.openNotificationsPageAsDrawer && notificationsWindowUrl"
+        :url="notificationsWindowUrl"
+        @close="notificationsWindowUrl = undefined"
       />
     </header>
   </Transition>

@@ -30,6 +30,8 @@ export interface Settings {
 
   blockAdsAndPromotions: boolean
   blockAtComments: boolean
+  hideVideoComments: boolean
+  onlyShowPinnedUploaderComments: boolean
   blockChargeExclusive: boolean
 
   blockRelatedVideos: boolean
@@ -139,6 +141,8 @@ export const originalSettings: Settings = {
 
   blockAdsAndPromotions: false,
   blockAtComments: false,
+  hideVideoComments: false,
+  onlyShowPinnedUploaderComments: false,
   blockChargeExclusive: false,
 
   blockRelatedVideos: false,

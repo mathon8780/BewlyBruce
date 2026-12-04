@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue'
 import browser from 'webextension-polyfill'
 
-import type { BlockedUploaders, BlockedUploaderUpdate } from '~/utils/blockedUploaders'
+import type { BlockedUploaders, BlockedUploaderUpdate, BlockedUploaderUpdateResult } from '~/utils/blockedUploaders'
 import { BLOCKED_UPLOADERS_KEY, normalizeUploaderMid, readBlockedUploaders } from '~/utils/blockedUploaders'
 
 export const blockedUploaders = shallowRef<BlockedUploaders>({})
@@ -30,10 +30,9 @@ export function filterBlockedUploaders<T>(items: T[], getMid: (item: T) => unkno
   return items.filter(item => !isUploaderBlocked(getMid(item)))
 }
 
-export async function updateBlockedUploader(mid: unknown, name: string | null, avatar?: string): Promise<boolean> {
-  const id = normalizeUploaderMid(mid)
-  if (!id)
-    return false
-  const blockedUploaderUpdate: BlockedUploaderUpdate = { mid: id, name, avatar }
-  return (await browser.runtime.sendMessage({ blockedUploaderUpdate })) === true
+export async function updateBlockedUploader(blockedUploaderUpdate: BlockedUploaderUpdate): Promise<BlockedUploaderUpdateResult> {
+  const result: BlockedUploaderUpdateResult | undefined = await browser.runtime.sendMessage({ blockedUploaderUpdate })
+  if (!result)
+    throw new Error('Missing uploader update result')
+  return result
 }

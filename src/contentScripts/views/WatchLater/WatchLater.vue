@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { formatDate } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { useToast } from 'vue-toastification'
 
 import VirtualFeed from '~/components/VirtualFeed.vue'
 import { useBewlyApp } from '~/composables/useAppProvider'
+import { useNotification } from '~/composables/useNotification'
 import { provideVideoCardState } from '~/composables/useVideoCardState'
 import { settings } from '~/logic'
 import { filterBlockedUploaders } from '~/logic/blockedUploaders'
@@ -17,7 +17,7 @@ import { calcCurrentTime } from '~/utils/dataFormatter'
 import { getCSRF, openLinkToNewTab, removeHttpFromUrl } from '~/utils/main'
 
 const { t } = useI18n()
-const toast = useToast()
+const notify = useNotification()
 const { openIframeDrawer } = useBewlyApp()
 const { setActivatedCover } = useMainStore()
 
@@ -89,7 +89,7 @@ async function runWatchLaterAction(action: () => Promise<{ code: number, message
   }
   catch {
     if (alive)
-      toast.error(t('common.operation_failed'))
+      notify.error(t('common.operation_failed'), { detail: t('watch_later.title') })
   }
   finally {
     isUpdating.value = false

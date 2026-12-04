@@ -3,6 +3,7 @@ export const BLOCKED_UPLOADERS_KEY = 'blockedUploaders'
 export interface BlockedUploader {
   name: string
   avatar?: string
+  operationId?: string
 }
 
 export type BlockedUploaders = Readonly<Record<string, BlockedUploader>>
@@ -11,7 +12,12 @@ export interface BlockedUploaderUpdate {
   mid: string
   name: string | null
   avatar?: string
+  expectedOperationId?: string
 }
+
+export type BlockedUploaderUpdateResult =
+  | { status: 'blocked', operationId: string }
+  | { status: 'already-blocked' | 'unblocked' | 'already-unblocked' | 'changed' }
 
 export function normalizeUploaderMid(mid: unknown): string | undefined {
   if (typeof mid === 'number' && Number.isSafeInteger(mid) && mid > 0)
@@ -47,7 +53,8 @@ export function readBlockedUploaders(value: unknown): BlockedUploaders {
     }
     else if (entry && typeof entry.name === 'string') {
       const avatar = normalizeUploaderAvatar(entry.avatar)
-      uploaders[mid] = { name: entry.name, ...(avatar && { avatar }) }
+      const operationId = typeof entry.operationId === 'string' ? entry.operationId : undefined
+      uploaders[mid] = { name: entry.name, ...(avatar && { avatar }), ...(operationId && { operationId }) }
     }
   }
   return uploaders

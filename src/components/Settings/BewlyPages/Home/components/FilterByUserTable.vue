@@ -1,12 +1,12 @@
 <script lang="ts" setup>
 import { onKeyStroke } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { useToast } from 'vue-toastification'
 
+import { useNotification } from '~/composables/useNotification'
 import { settings } from '~/logic'
 
 const { t } = useI18n()
-const toast = useToast()
+const notify = useNotification()
 
 const addingFilter = ref<{ keyword: string, remark: string }>({ keyword: '', remark: '' })
 const editingFilter = ref<{ keyword: string, remark: string }>({ keyword: '', remark: '' })
@@ -22,7 +22,7 @@ function handleAddFilter() {
     (item, itemIndex) => item.keyword === addingFilter.value.keyword.trim() && itemIndex !== editingIndex.value,
   )
   if (hasDuplicate) {
-    toast.warning(t('settings.filter_item_already_exist'))
+    notify.warning(t('settings.filter_item_already_exist'), { detail: hasDuplicate.keyword })
     return
   }
   addingFilter.value.keyword = addingFilter.value.keyword.trim()
@@ -59,7 +59,7 @@ function handleConfirmFilter(index: number) {
     (item, itemIndex) => item.keyword === editingFilter.value.keyword.trim() && itemIndex !== index,
   )
   if (hasDuplicate) {
-    toast.warning('This title filter already exist!!!')
+    notify.warning(t('settings.filter_item_already_exist'), { detail: hasDuplicate.keyword })
     return
   }
   settings.value.filterByUser[index] = { ...editingFilter.value }

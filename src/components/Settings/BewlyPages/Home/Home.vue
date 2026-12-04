@@ -1,8 +1,9 @@
 <script lang="ts" setup>
 import QRCodeVue from 'qrcode.vue'
-import { useToast } from 'vue-toastification'
+import { useI18n } from 'vue-i18n'
 import draggable from 'vuedraggable'
 
+import { useNotification } from '~/composables/useNotification'
 import type { HomeTabVisibility } from '~/contentScripts/views/Home/homeTabs'
 import { homeTabs, resolveHomeTabVisibility } from '~/contentScripts/views/Home/homeTabs'
 import { accessKey, settings } from '~/logic'
@@ -14,7 +15,8 @@ import SearchPage from '../SearchPage/SearchPage.vue'
 import FilterByTitleTable from './components/FilterByTitleTable.vue'
 import FilterByUserTable from './components/FilterByUserTable.vue'
 
-const toast = useToast()
+const notify = useNotification()
+const { t } = useI18n()
 
 const showSearchPageModeSharedSettings = ref<boolean>(false)
 const showQRCodeDialog = ref<boolean>(false)
@@ -72,7 +74,7 @@ watch(
           if (res.code === 0) {
             accessKey.value = res.data.access_token
             showQRCodeDialog.value = false
-            toast.success('授权成功')
+            notify.success(t('settings.authorization_succeeded'))
             return
           }
           qrcodeMsg.value = res.message
@@ -83,9 +85,9 @@ watch(
         }
         timer = setTimeout(poll, 3000)
       }
-      catch (error) {
+      catch (cause) {
         if (!signal.aborted)
-          toast.error(String(error))
+          notify.error(t('settings.authorization_failed'), { cause })
       }
     }
     void poll()
@@ -137,11 +139,9 @@ function handleImport(filterType: 'title' | 'user') {
       else {
         settings.value.filterByUser = importedFilters
       }
-      // toast.success(`${filterType} filters imported successfully`)
     }
-    catch (error) {
-      console.error(`Error importing filter by ${filterType}:`, error)
-      toast.error(`Failed to import ${filterType} filters: ${error instanceof Error ? error.message : 'Unknown error'}`)
+    catch (cause) {
+      notify.error(t('common.import_failed'), { detail: file.name, cause })
     }
     finally {
       input.remove()

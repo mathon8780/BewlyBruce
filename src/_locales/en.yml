@@ -8,6 +8,9 @@ common:
   play_all: Play ALL
   loading: Loading...
   undo: UNDO
+  undo_pending: Undoing…
+  undo_failed: Undo failed. Try again.
+  import_failed: Import failed. Check the file format.
   view: no view | {count} view | {count} views
   viewWithoutNum: ' views'
   danmaku: no danmaku | {count} danmaku | {count} danmakus
@@ -55,6 +58,7 @@ common:
 
 iframe_drawer:
   open_in_new_tab: Open in new tab
+  load_fallback: If the page does not appear, open it in a new tab.
   close: Close
   press_esc_again_to_close: Press Esc again to close
 
@@ -96,6 +100,8 @@ settings:
   group_blocking: Blocking
   block_at_comments: 'Hide top-level comments containing {''@''}'
   block_at_comments_desc: 'Check only top-level comment text. If it contains {''@''}, hide the entire thread, including replies. Replies are not checked separately.'
+  hide_video_comments: Hide the comment section
+  only_show_pinned_uploader_comments: Only show pinned comments by the uploader
   title: Settings
 
   # Settings menu
@@ -121,6 +127,7 @@ settings:
   group_sidebar_desc: Located on the right or left side of pages other than the homepage, typically includes a light/dark mode toggle button and settings button.
   group_color: Color
   group_wallpaper: Wallpaper
+  wallpaper_upload_failed: Wallpaper upload failed
   group_logo: LOGO
   group_search_bar: Search Bar
   group_recommendation_mode: |-
@@ -204,7 +211,7 @@ settings:
     number: Number
     dot: Dot
     none: Do not show
-  open_notifications_page_as_drawer: Open the notifications page as a drawer
+  open_notifications_page_as_window: Open notifications in a floating window on the page
 
   always_use_dock: Always use the dock
   always_use_dock_desc: The dock will always be visible and the sidebar will be hidden. We also recommend enabling auto-hide for the dock.
@@ -265,6 +272,8 @@ settings:
   recommendation_mode_desc: >
     If you want to use the recommendation algorithm on the app, please ensure that you authorize the BewlyBruce to use the access key first.
   authorize_app: Authorize the BewlyBruce to use the access key
+  authorization_succeeded: Authorization succeeded
+  authorization_failed: Authorization failed. Try again.
   authorize_app_desc: >
     After authentication, you will receive the video recommendations based on the bilibili app recommendation algorithm.
     The access key is valid for about one month. After that, remember to re-authorize the BewlyBruce to use the access key.
@@ -462,7 +471,10 @@ video_card:
 
   group_contribution: '{firstAuthor} and {num} others contributed'
   video_removed: Video removed
-  uploader_blocked: Blocked {name}
+  uploader_blocked: Uploader blocked
+  uploader_restored: Uploader unblocked
+  uploader_already_unblocked: Uploader already unblocked
+  uploader_block_changed: Block status has changed
   blocked_uploaders: Blocked uploaders
   blocked_uploaders_desc: Hide videos by the primary uploader’s UID. The list is stored in this browser. Following and App recommendations are exempt.
   blocked_uploaders_empty: No blocked uploaders
@@ -529,7 +541,10 @@ favorites:
   saved_short: Collections
   reorder_category: Press and hold to drag “{title}”, use the arrow keys to move it, or click to show the unsubscribe button
   unfollow_category: Unsubscribe from “{title}”
-  unfollow_success: Unsubscribed from “{title}”
+  unfollow_success: Unsubscribed
+  subscription_restored: Subscription restored
+  restore_session_changed: Sign in again to restore
+  restored_order_failed: Resubscribed. Order not saved.
   show_own_folders: Show folders I created
   show_saved_categories: Show collections and folders I follow
   no_saved_categories: No followed collections or folders
@@ -538,8 +553,8 @@ favorites:
   make_private: “{folder}” is public. Click to make it private.
   confirm_public: Click again within 3 seconds to make “{folder}” public.
   confirm_private: Click again within 3 seconds to make “{folder}” private.
-  now_public: “{folder}” is now public.
-  now_private: “{folder}” is now private.
+  now_public: Made public
+  now_private: Made private
   folders: Favorite folders
   search: Search this folder
   batch_manage: Manage selection
@@ -553,7 +568,7 @@ favorites:
   move_success: Moved {count} items
   clean_invalid: Clear unavailable items
   clean_confirm: Clear all unavailable items from “{folder}”? This cannot be undone.
-  clean_success: Cleared unavailable items from this folder
+  clean_success: Cleared unavailable items
   clean_failed: Could not clear unavailable items. Try again.
   unfavorite: Unfavorite
   batch_failed: Completed {completed} of {count} items. Try again for the remaining items.

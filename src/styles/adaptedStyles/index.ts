@@ -13,7 +13,8 @@ async function setupStyles() {
   if (!load)
     return
   await settingsReady
-  if (!settings.value.adaptToOtherPageStyles)
+  const notificationsDrawer = page === 'notificationsPage' && isInIframe() && settings.value.openNotificationsPageAsDrawer
+  if (!settings.value.adaptToOtherPageStyles && !notificationsDrawer)
     return
   if (page === 'creativeCenterPage') {
     await import('./forceDark.scss')
@@ -21,7 +22,7 @@ async function setupStyles() {
   }
   await load()
   document.documentElement.classList.add(page === 'animePlayback&MoviePage' ? 'animePlaybackAndMoviePage' : page)
-  if (page === 'notificationsPage' && isInIframe() && settings.value.openNotificationsPageAsDrawer)
+  if (notificationsDrawer)
     document.documentElement.classList.add('drawer')
 }
 void setupStyles().catch(console.error)

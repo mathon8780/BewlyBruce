@@ -8,6 +8,9 @@ common:
   play_all: 播晒佢哋
   loading: 撈緊...
   undo: 整返返去
+  undo_pending: 整返緊…
+  undo_failed: 還原失敗，請再試
+  import_failed: 匯入失敗，請檢查檔案格式
   view: '{count}次'
   viewWithoutNum: 次
   danmaku: '{count} 彈幕'
@@ -55,6 +58,7 @@ common:
 
 iframe_drawer:
   open_in_new_tab: 喺新嘅分頁度打開連結
+  load_fallback: 如果頁面冇顯示，請喺新分頁打開。
   close: 關閉
   press_esc_again_to_close: 撳多次 Esc 關閉
 
@@ -96,6 +100,8 @@ settings:
   group_blocking: 屏蔽
   block_at_comments: '屏蔽含 {''@''} 嘅一級留言'
   block_at_comments_desc: '只檢查一級留言內文，含 {''@''} 時隱藏成條留言同回覆，唔單獨篩選回覆。'
+  hide_video_comments: 關閉留言區
+  only_show_pinned_uploader_comments: 淨係顯示 UP 主置頂留言
   title: 設定
 
   # Settings menu
@@ -121,6 +127,7 @@ settings:
   group_sidebar_desc: 喺主頁以外嘅頁面嘅右邊或左邊，通常有淺/深色模式切換掣同設定掣。
   group_color: 顏色
   group_wallpaper: 背景圖片
+  wallpaper_upload_failed: 背景圖片上載失敗
   group_logo: LOGO
   group_search_bar: 搜尋欄
   group_recommendation_mode: 「估你心水」推介模式
@@ -201,7 +208,7 @@ settings:
     number: 數字
     dot: 圓點
     none: 唔顯示
-  open_notifications_page_as_drawer: 用櫃桶打開通知頁面
+  open_notifications_page_as_window: 喺頁面入面用浮窗開通知
 
   always_use_dock: 點都要用 Dock
   always_use_dock_desc: 啓用後，Dock 點都要用佢而唔係用側邊欄。我哋推介你同時啓用自動收埋 Dock 去。
@@ -262,6 +269,8 @@ settings:
   recommendation_mode_desc: |
     若然你想用手機版嘅推介演算法，就要俾 BewlyBruce 批准使用存取 access key。
   authorize_app: 授權 BewlyBruce 使用 access key
+  authorization_succeeded: 授權成功
+  authorization_failed: 授權失敗，請再試
   authorize_app_desc: >
     授咗權嘅話，你就會收到基於 bilibili 手機版推介演算法所推介嘅內容，兼且授權 key 只有約一個月有效期，到期後記得要重新授權嚟取得存取
     access key。
@@ -457,7 +466,10 @@ video_card:
 
   group_contribution: '{firstAuthor} 等 {num} 人一齊創作'
   video_removed: 經已鏟咗條片
-  uploader_blocked: 封鎖咗 {name}
+  uploader_blocked: 已經封鎖
+  uploader_restored: 已經解除封鎖
+  uploader_already_unblocked: 投稿者已解除封鎖
+  uploader_block_changed: 封鎖狀態已經變更
   blocked_uploaders: 已封鎖嘅投稿者
   blocked_uploaders_desc: 按主投稿者 UID 隱藏影片，名單儲喺而家用緊嘅瀏覽器。關注緊嘅內容同 App 推薦照常顯示。
   blocked_uploaders_empty: 未封鎖任何投稿者
@@ -526,7 +538,10 @@ favorites:
   saved_short: 合集
   reorder_category: 撳住拖曳或者用方向鍵調整「{title}」嘅順序，撳一下顯示取消訂閱掣
   unfollow_category: 取消訂閱「{title}」
-  unfollow_success: 已經取消訂閱「{title}」
+  unfollow_success: 已經取消訂閱
+  subscription_restored: 已經恢復訂閱
+  restore_session_changed: 登入狀態變咗，恢復唔到訂閱
+  restored_order_failed: 已經恢復訂閱，排序儲存失敗
   show_own_folders: 切去我開嘅收藏夾
   show_saved_categories: 切去我追嘅合集/收藏夾
   no_saved_categories: 未追任何合集或收藏夾
@@ -535,8 +550,8 @@ favorites:
   make_private: 「{folder}」係公開，撳一下可以設為私人
   confirm_public: 3 秒內撳多一下，將「{folder}」設為公開
   confirm_private: 3 秒內撳多一下，將「{folder}」設為私人
-  now_public: 「{folder}」已設為公開
-  now_private: 「{folder}」已設為私人
+  now_public: 已設為公開
+  now_private: 已設為私人
   folders: 收藏夾
   search: 喺呢個收藏夾搵
   batch_manage: 批量管理
@@ -550,7 +565,7 @@ favorites:
   move_success: 搬咗 {count} 項
   clean_invalid: 清理失效內容
   clean_confirm: 確定清走「{folder}」入面所有失效內容？噉做冇得返轉頭㗎。
-  clean_success: 已經清走呢個收藏夾嘅失效內容
+  clean_success: 已經清走失效內容
   clean_failed: 清理失效內容失敗，請再試。
   unfavorite: 唔愛喇
   batch_failed: 做完 {completed}/{count} 項，其餘項目請再試。

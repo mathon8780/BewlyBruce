@@ -96,12 +96,48 @@ it('unsubscribes a collection directly on the second click and restores it in pl
   expect(document.querySelector('[role="dialog"]')).toBeNull()
   expect(favorite.unfollowFavoriteSeason).toHaveBeenCalledExactlyOnceWith({ season_id: season.id, csrf: 'token' })
   expect(success).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ props: expect.objectContaining({ undoLabel: 'common.undo', undo: expect.any(Function) }) }),
-    expect.objectContaining({ position: 'bottom-right' }),
+    expect.objectContaining({
+      props: expect.objectContaining({
+        title: 'favorites.unfollow_success',
+        detail: season.title,
+        undoLabel: 'common.undo',
+        undo: { title: 'favorites.subscription_restored', run: expect.any(Function) },
+      }),
+    }),
+    expect.objectContaining({ position: 'bottom-right', timeout: false }),
   )
 
-  expect(await success.mock.calls[0][0].props.undo()).toBe(true)
-  await nextTick()
+  const { promise: restore, resolve: completeRestore } = Promise.withResolvers<{ code: number }>()
+  favorite.followFavoriteSeason.mockReturnValueOnce(restore)
+  vi.useFakeTimers()
+  const { component, props } = success.mock.calls[0][0]
+  const onCloseToast = vi.fn()
+  const notification = createApp(component, { ...props, onCloseToast })
+  const notificationRoot = document.body.appendChild(document.createElement('div'))
+  try {
+    notification.mount(notificationRoot)
+    const title = notificationRoot.querySelector('.notice-title')!
+    expect(title.textContent).toBe('favorites.unfollow_success')
+    expect(notificationRoot.querySelector('.notice-detail-text')?.textContent).toBe(season.title)
+    await vi.advanceTimersByTimeAsync(4900)
+    notificationRoot.querySelector<HTMLButtonElement>('.notice-undo')!.click()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(onCloseToast).not.toHaveBeenCalled()
+    expect(title.textContent).toBe('common.undo_pending')
+    expect(notificationRoot.querySelector('.notice-progress-paused')).not.toBeNull()
+    completeRestore({ code: 0 })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(title.textContent).toBe('favorites.subscription_restored')
+    expect(notificationRoot.querySelector('.notice-undo')).toBeNull()
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(onCloseToast).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(onCloseToast).toHaveBeenCalledOnce()
+  }
+  finally {
+    notification.unmount()
+    notificationRoot.remove()
+  }
   expect(favorite.followFavoriteSeason).toHaveBeenCalledExactlyOnceWith({ season_id: season.id, csrf: 'token' })
   expect(titles()).toEqual([folder.title, season.title, anotherSeason.title])
 })
@@ -113,6 +149,10 @@ it('keeps the active folder when unsubscribing fails and selects the next row on
   await armUnfollow(grip)
   grip.click()
   await vi.waitFor(() => expect(error).toHaveBeenCalledOnce())
+  expect(error).toHaveBeenCalledWith(
+    expect.objectContaining({ props: expect.objectContaining({ title: 'common.operation_failed', detail: folder.title }) }),
+    expect.objectContaining({ timeout: false }),
+  )
   expect(titles()).toEqual([folder.title, season.title, anotherSeason.title])
   expect(success).not.toHaveBeenCalled()
   await armUnfollow(grip)
@@ -135,6 +175,70 @@ it('does not arm the unsubscribe control after a long press and allows keyboard 
   grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
   await vi.waitFor(() => expect(titles()).toEqual([season.title, folder.title, anotherSeason.title]))
   expect(sendMessage).toHaveBeenCalledWith({ favoriteCategoryOrderUpdate: { account: '123', mode: 'reorder', keys: ['21:1', '11:1', '21:2'] } })
+})
+
+it('restores a subscription during a list reload and reports an order save failure separately', async () => {
+  await mountSavedList()
+  favorite.unfollowFavoriteSeason.mockResolvedValue({ code: 0 })
+  favorite.followFavoriteSeason.mockResolvedValue({ code: 0 })
+  const grip = handle(1)
+  await armUnfollow(grip)
+  grip.click()
+  await vi.waitFor(() => expect(titles()).toEqual([folder.title, anotherSeason.title]))
+
+  const switchList = document.querySelector<HTMLButtonElement>('.category-actions button[aria-pressed]')!
+  switchList.click()
+  await vi.waitFor(() => expect(titles()).toEqual(['Own folder']))
+  const { promise: loadingList, resolve: completeList } = Promise.withResolvers()
+  favorite.getCollectedFolders.mockReturnValueOnce(loadingList)
+  switchList.click()
+  const orderError = new Error('Order save failed')
+  sendMessage.mockImplementation(async ({ favoriteCategoryOrderUpdate }) => {
+    if (favoriteCategoryOrderUpdate?.mode === 'reorder')
+      throw orderError
+    return favoriteCategoryOrderUpdate?.keys
+  })
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const result = success.mock.calls[0][0].props.undo.run()
+    expect(favorite.followFavoriteSeason).toHaveBeenCalledExactlyOnceWith({ season_id: season.id, csrf: 'token' })
+    completeList({ code: 0, data: { list: [folder, anotherSeason], has_more: false } })
+    await expect(result).resolves.toEqual({ title: 'favorites.restored_order_failed', tone: 'warning' })
+    expect(titles()).toEqual([folder.title, season.title, anotherSeason.title])
+    expect(log).toHaveBeenCalledWith('Failed to save restored collection order', orderError)
+  }
+  finally {
+    log.mockRestore()
+  }
+})
+
+it('keeps the undo action available when the restore request fails', async () => {
+  await mountSavedList()
+  favorite.unfollowFavoriteSeason.mockResolvedValue({ code: 0 })
+  favorite.followFavoriteSeason.mockRejectedValueOnce(new Error('Request failed')).mockResolvedValueOnce({ code: 0 })
+  const grip = handle(1)
+  await armUnfollow(grip)
+  grip.click()
+  await vi.waitFor(() => expect(titles()).toEqual([folder.title, anotherSeason.title]))
+  const { component, props } = success.mock.calls[0][0]
+  const notification = createApp(component, props)
+  const root = document.body.appendChild(document.createElement('div'))
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    notification.mount(root)
+    root.querySelector<HTMLButtonElement>('.notice-undo')!.click()
+    await vi.waitFor(() => expect(root.querySelector('.notice-title')?.textContent).toBe('common.undo_failed'))
+    expect(root.querySelector<HTMLButtonElement>('.notice-undo')?.disabled).toBe(false)
+    expect(titles()).toEqual([folder.title, anotherSeason.title])
+    root.querySelector<HTMLButtonElement>('.notice-undo')!.click()
+    await vi.waitFor(() => expect(root.querySelector('.notice-title')?.textContent).toBe('favorites.subscription_restored'))
+    expect(titles()).toEqual([folder.title, season.title, anotherSeason.title])
+  }
+  finally {
+    notification.unmount()
+    root.remove()
+    log.mockRestore()
+  }
 })
 
 it('disarms the unsubscribe control after three seconds and requires two fresh clicks', async () => {

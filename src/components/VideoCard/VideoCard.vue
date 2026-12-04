@@ -1,9 +1,10 @@
 <script lang="ts" setup>
 import { Icon } from '@iconify/vue'
 import type { CSSProperties } from 'vue'
-import { useToast } from 'vue-toastification'
+import { useI18n } from 'vue-i18n'
 
 import { useBewlyApp } from '~/composables/useAppProvider'
+import { useNotification } from '~/composables/useNotification'
 import { useVideoCardState } from '~/composables/useVideoCardState'
 import { accessKey, settings } from '~/logic'
 import { useMainStore } from '~/stores/mainStore'
@@ -43,7 +44,8 @@ interface Props {
   uploaderBlock?: boolean
 }
 
-const toast = useToast()
+const notify = useNotification()
+const { t } = useI18n()
 const { mainAppRef, openIframeDrawer } = useBewlyApp()
 const { setActivatedCover } = useMainStore()
 
@@ -167,34 +169,20 @@ function handlePreviewError(event: Event) {
     retriedPreview.value = true
 }
 
-function toggleWatchLater() {
-  if (!props.video)
+async function toggleWatchLater() {
+  const video = props.video
+  if (!video)
     return
   const state = cardState.value
-
-  if (!isInWatchLater.value) {
-    api.watchlater
-      .saveToWatchLater({
-        aid: props.video.id,
-        csrf: getCSRF(),
-      })
-      .then((res) => {
-        if (res.code === 0)
-          state.isInWatchLater = true
-        else toast.error(res.message)
-      })
+  const save = !state.isInWatchLater
+  try {
+    const res = await api.watchlater[save ? 'saveToWatchLater' : 'removeFromWatchLater']({ aid: video.id, csrf: getCSRF() })
+    if (res.code !== 0)
+      throw new Error(res.message)
+    state.isInWatchLater = save
   }
-  else {
-    api.watchlater
-      .removeFromWatchLater({
-        aid: props.video.id,
-        csrf: getCSRF(),
-      })
-      .then((res) => {
-        if (res.code === 0)
-          state.isInWatchLater = false
-        else toast.error(res.message)
-      })
+  catch (cause) {
+    notify.error(t('common.operation_failed'), { detail: video.title, cause })
   }
 }
 
@@ -245,6 +233,7 @@ function handleMoreBtnClick(event: MouseEvent) {
 
 function handleUndo() {
   const state = cardState.value
+  const detail = props.video?.title
   if (props.type === 'appRcmd') {
     const params = {
       access_key: accessKey.value,
@@ -265,13 +254,11 @@ function handleUndo() {
         sign: getTvSign(params),
       })
       .then((res) => {
-        if (res.code === 0) {
-          state.removed = false
-        }
-        else {
-          toast.error(res.message)
-        }
+        if (res.code !== 0)
+          throw new Error(res.message)
+        state.removed = false
       })
+      .catch(cause => notify.error(t('common.undo_failed'), { detail, cause }))
   }
   else {
     state.removed = false
