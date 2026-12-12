@@ -7,7 +7,7 @@ import { originalSettings, settings } from '~/logic'
 import { parseSettings } from '~/logic/settings'
 import { cleanupWallpapers, wallpaperBytes } from '~/logic/wallpaperStorage'
 
-import { displayName, version } from '../../../../package.json'
+import { displayName, homepage, version } from '../../../../package.json'
 
 const { t } = useI18n()
 const notify = useNotification()
@@ -99,7 +99,7 @@ async function handleResetSettings() {
           </h3>
           <div grid="~ xl:cols-6 lg:cols-5 md:cols-4 cols-3 gap-2">
             <a
-              href="https://github.com/hakadao/BewlyBewly"
+              :href="homepage"
               target="_blank"
               class="link-card"
               bg="black dark:white !opacity-10 !hover:opacity-20"
