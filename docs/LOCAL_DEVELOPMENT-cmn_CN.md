@@ -41,6 +41,17 @@ Firefox XPI 是本地未签名测试包。浏览器的加载步骤和长期安�
 
 Firefox 提审另需源码包。验证和打包使用同一份源码。干净工作区可用 `pnpm pack:zip-firefox-sources` 归档对应的 `HEAD`。源码包包含 [Mozilla 审核构建说明](FIREFOX_REVIEW.md)。本地反馈图片放在已忽略的 `feedback/`，不会进入提交或源码归档。
 
-默认发布配置仅在本地创建版本提交和标签并打包。商店提交单独执行。
+## GitHub Actions 与版本发布
+
+[CI / CD](../.github/workflows/ci.yml) 在分支推送、PR 和手动运行时执行代码检查、类型检查、测试、双端构建和打包。验证通过后可在对应运行记录的 Artifacts 中下载 `BewlyBruce`，保留 7 天。
+
+本地 release-it 配置只创建版本提交、标签和安装包，不自动推送。确认发布提交已包含工作流，且标签为 `v` 加上该提交的 `package.json` 版本后，在发布提交上执行以下命令。第二条命令会触发公开发布。
+
+```powershell
+git push origin main
+git push origin "v$((Get-Content package.json -Raw | ConvertFrom-Json).version)"
+```
+
+仅推送匹配的版本标签会在检查通过后创建 [GitHub Release](https://github.com/mathon8780/BewlyBruce/releases)，自动生成更新日志并附上上表中的三个安装包。手动运行工作流不会发布。Firefox 签名和商店提交仍需单独处理。
 
 优化内容、体积数据和验证限制统一记录在[仓库优化记录](OPTIMIZATION-cmn_CN.md)。

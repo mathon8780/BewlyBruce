@@ -1,0 +1,81 @@
+name: CI / CD
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 检查与打包
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: 核对发布标签
+        if: github.ref_type == 'tag'
+        run: |
+          expected="v$(node -p 'require("./package.json").version')"
+          if [[ "$GITHUB_REF_NAME" != "$expected" ]]; then
+            echo "::error::发布标签与 package.json 不一致，应为 $expected"
+            exit 1
+          fi
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm build-firefox
+      - run: pnpm run pack
+      - name: 验证安装包完整性、版本和目标浏览器
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          for file in extension.zip extension-firefox.zip extension.xpi; do
+            unzip -tq "$file"
+            unzip -p "$file" manifest.json | jq -e --arg version "$version" --arg file "$file" '
+              .manifest_version == 3 and .version == $version and
+              (if $file == "extension.zip" then .background.service_worker != null
+               else .browser_specific_settings.gecko.id != null end)'
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: BewlyBruce
+          path: |
+            extension.zip
+            extension-firefox.zip
+            extension.xpi
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: 发布 GitHub Release
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.deleted == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: BewlyBruce
+      - name: 发布安装包并生成更新日志
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "BewlyBruce $GITHUB_REF_NAME" --generate-notes \
+            --notes "Chrome 和 Edge 请下载 extension.zip，Firefox 临时安装请下载 extension-firefox.zip。extension.xpi 未经 Mozilla 签名，仅供测试。" \
+            extension.zip extension-firefox.zip extension.xpi
