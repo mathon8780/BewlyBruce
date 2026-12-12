@@ -3,7 +3,7 @@ import { i18n } from '~/utils/i18n'
 
 import { LanguageType } from './../enums/appEnums'
 
-export const { t } = i18n.global
+const { t } = i18n.global
 
 export function numFormatter(num: number | string): string {
   const digits = 1 // specify number of digits after decimal

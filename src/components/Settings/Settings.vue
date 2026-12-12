@@ -20,11 +20,9 @@ const settingsMenu = {
   [MenuType.Appearance]: lazyComponent(() => import('./Appearance/Appearance.vue')),
   [MenuType.BewlyPages]: lazyComponent(() => import('./BewlyPages/BewlyPages.vue')),
   [MenuType.Compatibility]: lazyComponent(() => import('./Compatibility/Compatibility.vue')),
-  // [MenuType.BilibiliSettings]: lazyComponent(() => import('./BilibiliSettings/BilibiliSettings.vue')),
   [MenuType.About]: lazyComponent(() => import('./About/About.vue')),
 }
 const activatedMenuItem = ref<MenuType>(MenuType.General)
-const title = ref<string>(t('settings.title'))
 const settingsWindow = ref<HTMLDivElement>()
 useModalFocus(settingsWindow)
 
@@ -41,14 +39,11 @@ useEventListener(window, 'resize', settingsTransformer.update)
 
 const scrollbarRef = ref()
 
-watch(
-  () => activatedMenuItem.value,
-  () => {
-    const viewport = scrollbarRef.value?.osInstance()?.elements().viewport
-    if (viewport)
-      viewport.scrollTop = 0
-  },
-)
+watch(activatedMenuItem, () => {
+  const viewport = scrollbarRef.value?.osInstance()?.elements().viewport
+  if (viewport)
+    viewport.scrollTop = 0
+})
 
 const settingsMenuItems = computed((): MenuItem[] => {
   return [
@@ -82,12 +77,6 @@ const settingsMenuItems = computed((): MenuItem[] => {
       iconActivated: 'i-mingcute:polygon-fill',
       title: t('settings.menu_compatibility'),
     },
-    // {
-    //   value: MenuType.BilibiliSettings,
-    //   icon: 'ant-design:bilibili-outlined',
-    //   iconActivated: 'ant-design:bilibili-outlined',
-    //   title: 'Bilibili',
-    // },
     {
       value: MenuType.About,
       icon: 'i-mingcute:information-line',
@@ -97,34 +86,10 @@ const settingsMenuItems = computed((): MenuItem[] => {
   ]
 })
 
-/**
- * When changing language, set current title again to ensure it switches to the corresponding language
- */
-watch(
-  () => settings.value.language,
-  () => {
-    setCurrentTitle()
-  },
-)
-
-onMounted(() => {
-  setCurrentTitle()
-})
+const title = computed(() => settingsMenuItems.value.find(item => item.value === activatedMenuItem.value)?.title ?? t('settings.title'))
 
 function handleClose() {
   emit('close')
-}
-
-function changeMenuItem(menuItem: MenuType) {
-  activatedMenuItem.value = menuItem
-  setCurrentTitle()
-}
-
-function setCurrentTitle() {
-  settingsMenuItems.value.forEach((item) => {
-    if (item.value === activatedMenuItem.value)
-      title.value = item.title
-  })
 }
 </script>
 
@@ -194,25 +159,15 @@ function setCurrentTitle() {
               duration-300
               bg="hover:$bew-fill-2"
               :class="{ 'menu-item-activated': menuItem.value === activatedMenuItem }"
-              @click="changeMenuItem(menuItem.value)"
+              @click="activatedMenuItem = menuItem.value"
             >
               <div
-                v-show="menuItem.value !== activatedMenuItem"
                 text="xl center"
                 w-40px
                 h-20px
                 flex="~ shrink-0"
                 justify-center
-                :class="menuItem.icon"
-              />
-              <div
-                v-show="menuItem.value === activatedMenuItem"
-                text="xl center"
-                w-40px
-                h-20px
-                flex="~ shrink-0"
-                justify-center
-                :class="menuItem.iconActivated"
+                :class="menuItem.value === activatedMenuItem ? menuItem.iconActivated : menuItem.icon"
               />
               <span shrink-0>{{ menuItem.title }}</span>
             </a>
@@ -301,9 +256,8 @@ function setCurrentTitle() {
           h-inherit
         >
           <main pos="absolute top-80px left-0" w-full min-h="[calc(100%-80px)]" p="x-12 b-10">
-            <!-- <div h-80px mt--8 /> -->
-
-            <KeepAlive include="BewlyPages" :max="1">
+            <!-- 切换分类时保留常规页尚未完成的字体校验。 -->
+            <KeepAlive include="General,BewlyPages" :max="2">
               <Component :is="settingsMenu[activatedMenuItem as keyof typeof settingsMenu]" />
             </KeepAlive>
           </main>

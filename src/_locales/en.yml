@@ -63,7 +63,6 @@ iframe_drawer:
   press_esc_again_to_close: Press Esc again to close
 
 settings:
-  group_playback_page: Playback pages
   block_related_videos: Hide related recommendations
   block_related_videos_desc: Hide recommendations on playback pages and in the player, and turn off continuous playback. Parts, collections, and episode lists remain available.
   block_charge_exclusive: Hide charging-exclusive videos
@@ -98,6 +97,7 @@ settings:
   series_title_full: Full title
   clear_unused_wallpapers: Clear unused wallpapers
   group_blocking: Blocking
+  hide_video_tags: Hide video tags
   block_at_comments: 'Hide top-level comments containing {''@''}'
   block_at_comments_desc: 'Check only top-level comment text. If it contains {''@''}, hide the entire thread, including replies. Replies are not checked separately.'
   hide_video_comments: Hide the comment section
@@ -158,19 +158,12 @@ settings:
   enable_horizontal_scrolling_desc: After enabling, mouse scrolling will directly scroll the horizontal scroll list.
 
   select_language: Language
-  select_language_opt:
-    english: English
-    mandarin_cn: Mandarin - Simplified Chinese
-    mandarin_tw: Mandarin - Traditional Chinese
-    jyut: Cantonese
-  customize_font: Customize font
-  customize_font_opt:
-    default: Bilibili Default
-    recommend: Recommend
-    custom: Custom
-  customize_font_desc: |-
-    For users who favor the old form of Chinese characters, we recommend <a class="link" href="https://github.com/GuiWonder/Shanggu" target="_blank">Shanggu Fonts (尚古字型)</a> and <a class="link" href="https://github.com/ayaka14732/FanWunHak" target="_blank">Fan Wun Hak (繁媛黑體)</a>.
-    These fonts also possess the capability to convert simplified Chinese into traditional characters.
+  local_font_unavailable: The browser could not load this font. Check the name and make sure the font is installed.
+  font_chinese: Chinese font
+  font_latin: Latin font
+  font_numbers: Number font
+  font_preview: Font preview
+  font_preview_sample: 沿着海岸，看见远方。城市的灯光渐渐亮起。
   override_danmaku_font: Override danmaku font
   override_danmaku_font_desc: >
     Set the danmaku font to your customized font to override the default. The video player won't be able to change it afterwards.

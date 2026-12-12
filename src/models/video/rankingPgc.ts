@@ -6,7 +6,7 @@ export interface RankingPgcResult {
   message: string
 }
 
-export interface Data {
+interface Data {
   list: List[]
   note: string
   season_type: number
@@ -30,7 +30,7 @@ export interface List {
   url: string
 }
 
-export enum Badge {
+enum Badge {
   Empty = '',
   会员专享 = '会员专享',
   会员抢先 = '会员抢先',
@@ -38,37 +38,37 @@ export enum Badge {
   限时免费 = '限时免费',
 }
 
-export interface BadgeInfo {
+interface BadgeInfo {
   bg_color: BgColor
   bg_color_night: BgColorNight
   text: Badge
 }
 
-export enum BgColor {
+enum BgColor {
   Fb7299 = '#FB7299',
   The00C0Ff = '#00C0FF',
 }
 
-export enum BgColorNight {
+enum BgColorNight {
   Bb5B76 = '#BB5B76',
   The0B91Be = '#0B91BE',
 }
 
-export interface IconFont {
+interface IconFont {
   name: Name
   text: string
 }
 
-export enum Name {
+enum Name {
   PlaydataSquareLine500 = 'playdata-square-line@500',
 }
 
-export interface NewEp {
+interface NewEp {
   cover: string
   index_show: string
 }
 
-export interface Stat {
+interface Stat {
   danmaku: number
   follow: number
   series_follow: number

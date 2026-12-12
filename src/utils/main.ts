@@ -3,7 +3,7 @@
  * @param name cookie name
  * @returns cookie value
  */
-export function getCookie(name: string): string {
+function getCookie(name: string): string {
   const value = `; ${document.cookie}`
   const parts: Array<string> = value.split(`; ${name}=`)
   if (parts.length === 2)
@@ -132,16 +132,6 @@ export function injectCSS(css: string, element: HTMLElement | ShadowRoot = docum
   el.textContent = css
   element.appendChild(el)
   return el
-}
-
-/**
- * delay
- * @param ms milliseconds delay time
- */
-export function delay(ms: number) {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms)
-  })
 }
 
 /**

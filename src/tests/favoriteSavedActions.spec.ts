@@ -11,6 +11,7 @@ const { favorite, sendMessage, success, error } = vi.hoisted(() => ({
     getFavoriteCategories: vi.fn(),
     getCollectedFolders: vi.fn(),
     getFavoriteResources: vi.fn(),
+    patchDelFavoriteResources: vi.fn(),
     getFavoriteSeason: vi.fn(),
     unfollowFavoriteSeason: vi.fn(),
     followFavoriteSeason: vi.fn(),
@@ -26,7 +27,9 @@ vi.mock('~/utils/api', () => ({ default: { favorite } }))
 vi.mock('~/utils/main', () => ({ getUserID: () => '123', getCSRF: () => 'token', removeHttpFromUrl: (url: string) => url }))
 vi.mock('~/logic', () => ({ settings: { value: {} } }))
 vi.mock('~/logic/blockedUploaders', () => ({ blockedUploaders: [], isUploaderBlocked: () => false }))
-vi.mock('~/components/VirtualFeed.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('~/components/VirtualFeed.vue', () => ({
+  default: { props: ['items'], template: '<div><slot v-for="(item, index) in items" :item="item" :index="index" /></div>' },
+}))
 vi.mock('~/composables/useAppProvider', () => ({
   useBewlyApp: () => ({ mainAppRef: document.body, handleBackToTop: vi.fn(), handleReachBottom: vi.fn(), handlePageRefresh: vi.fn() }),
 }))
@@ -52,22 +55,77 @@ afterEach(() => {
   document.body.replaceChildren()
   app = undefined
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
-async function mountSavedList() {
+async function mountOwnFolder() {
   app = createApp(Favorites)
   app.component('Button', Button)
   app.component('Empty', { template: '<div />' })
   app.component('Input', { template: '<input>' })
   app.component('Loading', { template: '<div />' })
   app.component('Tooltip', { template: '<div />' })
-  app.component('VideoCard', { template: '<div />' })
+  app.component('VideoCard', { props: ['video'], template: '<div :data-video="video.id"><slot name="coverTopLeft" /></div>' })
   app.use(createI18n({ legacy: false, locale: 'en', messages: { en: {} }, missingWarn: false, fallbackWarn: false }))
   app.mount(document.body.appendChild(document.createElement('div')))
   await vi.waitFor(() => expect(titles()).toEqual(['Own folder']))
+}
+
+async function mountSavedList() {
+  await mountOwnFolder()
   document.querySelector<HTMLButtonElement>('.category-actions button[aria-pressed]')!.click()
   await vi.waitFor(() => expect(titles()).toEqual([folder.title, season.title, anotherSeason.title]))
 }
+
+function resources(...ids: number[]) {
+  const medias = ids.map(id => ({ id, type: 2, link: '', fav_time: 100, upper: {}, cnt_info: {} }))
+  return { code: 0, data: { info: { cover: '', media_count: ids.length }, medias, has_more: false } }
+}
+
+function removeButton(id: number) {
+  return document.querySelector<HTMLButtonElement>(`[data-video="${id}"] button`)
+}
+
+it('keeps confirmed removals hidden when consecutive folder reads lag behind', async () => {
+  vi.stubGlobal('confirm', () => true)
+  favorite.getFavoriteResources.mockResolvedValueOnce(resources(1, 2, 3))
+    .mockResolvedValueOnce(resources(1, 2, 3))
+    .mockResolvedValueOnce(resources(2, 3))
+  favorite.patchDelFavoriteResources.mockResolvedValue({ code: 0 })
+  await mountOwnFolder()
+  removeButton(1)!.click()
+  await nextTick()
+  await vi.waitFor(() => expect(removeButton(2)?.disabled).toBe(false))
+  expect(removeButton(1)).toBeNull()
+  removeButton(2)!.click()
+  await nextTick()
+  await vi.waitFor(() => expect(removeButton(3)?.disabled).toBe(false))
+  expect(removeButton(1)).toBeNull()
+  expect(removeButton(2)).toBeNull()
+  expect(favorite.patchDelFavoriteResources).toHaveBeenCalledTimes(2)
+})
+
+it('shows a newer favorite of the same video', async () => {
+  vi.stubGlobal('confirm', () => true)
+  const newer = resources(1)
+  newer.data.medias[0].fav_time++
+  favorite.getFavoriteResources.mockResolvedValueOnce(resources(1)).mockResolvedValueOnce(newer)
+  favorite.patchDelFavoriteResources.mockResolvedValue({ code: 0 })
+  await mountOwnFolder()
+  removeButton(1)!.click()
+  await vi.waitFor(() => expect(favorite.getFavoriteResources).toHaveBeenCalledTimes(2))
+  expect(removeButton(1)?.disabled).toBe(false)
+})
+
+it('keeps the card visible when unfavoriting fails', async () => {
+  vi.stubGlobal('confirm', () => true)
+  favorite.getFavoriteResources.mockResolvedValue(resources(1))
+  favorite.patchDelFavoriteResources.mockResolvedValue({ code: -1 })
+  await mountOwnFolder()
+  removeButton(1)!.click()
+  await vi.waitFor(() => expect(error).toHaveBeenCalledOnce())
+  expect(removeButton(1)?.disabled).toBe(false)
+})
 
 function titles() {
   return [...document.querySelectorAll('.category-row .category-title')].map(title => title.textContent)

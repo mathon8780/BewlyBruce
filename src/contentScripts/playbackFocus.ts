@@ -3,6 +3,7 @@ import styles from '~/styles/playbackFocus.css?raw'
 import { getPageType } from './pageScope'
 
 export interface PlaybackFocusOptions {
+  hideVideoTags: boolean
   blockRelatedVideos: boolean
   blockAdsAndPromotions: boolean
 }
@@ -78,6 +79,7 @@ export function startPlaybackFocus(initial: PlaybackFocusOptions) {
     const playback = page === 'videoPage' || page === 'animePlayback&MoviePage'
       || (page === 'watchLaterPage' && /^\/watchlater\/list(?:\/|$)/.test(url.pathname))
     const root = document.documentElement
+    root.toggleAttribute('data-bewly-hide-video-tags', page === 'videoPage' && options.hideVideoTags)
     root.toggleAttribute('data-bewly-hide-recommendations', playback && options.blockRelatedVideos)
     root.toggleAttribute('data-bewly-hide-activities', playback && options.blockAdsAndPromotions)
     root.toggleAttribute('data-bewly-hide-search-promotions', page === 'searchPage' && options.blockAdsAndPromotions)
@@ -88,6 +90,7 @@ export function startPlaybackFocus(initial: PlaybackFocusOptions) {
     window.removeEventListener('historyChange', refresh)
     window.removeEventListener('popstate', refresh)
     window.removeEventListener('hashchange', refresh)
+    document.documentElement.removeAttribute('data-bewly-hide-video-tags')
     document.documentElement.removeAttribute('data-bewly-hide-recommendations')
     document.documentElement.removeAttribute('data-bewly-hide-activities')
     document.documentElement.removeAttribute('data-bewly-hide-search-promotions')
@@ -98,7 +101,7 @@ export function startPlaybackFocus(initial: PlaybackFocusOptions) {
 
   function sync(next: PlaybackFocusOptions) {
     options = { ...next }
-    if (!options.blockRelatedVideos && !options.blockAdsAndPromotions) {
+    if (!options.hideVideoTags && !options.blockRelatedVideos && !options.blockAdsAndPromotions) {
       stop()
       return
     }

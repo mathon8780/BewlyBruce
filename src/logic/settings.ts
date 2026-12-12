@@ -2,6 +2,8 @@ import type { wallpaperItem } from '~/constants/imgs'
 import type { HomeSubPage } from '~/contentScripts/views/Home/types'
 import type { AppPage } from '~/enums/appEnums'
 
+import type { FontSelection } from './fontSettings'
+import { fontDefaults, parseFontSelection } from './fontSettings'
 import type { SeriesDisplayOptions, SeriesStyle } from './seriesSettings'
 import { defaultSeriesStyles, parseSeriesStyles } from './seriesSettings'
 
@@ -11,8 +13,9 @@ export interface Settings {
   enableHorizontalScrolling: boolean
 
   language: string
-  customizeFont: 'default' | 'recommend' | 'custom'
-  fontFamily: string
+  chineseFont: FontSelection
+  latinFont: FontSelection
+  numberFont: FontSelection
   overrideDanmakuFont: boolean
   removeTheIndentFromChinesePunctuation: boolean
 
@@ -34,6 +37,7 @@ export interface Settings {
   onlyShowPinnedUploaderComments: boolean
   blockChargeExclusive: boolean
 
+  hideVideoTags: boolean
   blockRelatedVideos: boolean
 
   enableVideoCtrlBarOnVideoCard: boolean
@@ -124,8 +128,7 @@ export const originalSettings: Settings = {
   enableHorizontalScrolling: false,
 
   language: '',
-  customizeFont: 'recommend',
-  fontFamily: '',
+  ...fontDefaults,
   overrideDanmakuFont: true,
   removeTheIndentFromChinesePunctuation: false,
 
@@ -145,6 +148,7 @@ export const originalSettings: Settings = {
   onlyShowPinnedUploaderComments: false,
   blockChargeExclusive: false,
 
+  hideVideoTags: false,
   blockRelatedVideos: false,
 
   enableVideoPreview: true,
@@ -232,7 +236,6 @@ export const originalSettings: Settings = {
 
 const choices: Partial<Record<keyof Settings, readonly string[]>> = {
   seriesStyle: ['overlay', 'poster', 'below'],
-  customizeFont: ['default', 'recommend', 'custom'],
   theme: ['light', 'dark', 'auto'],
   videoCardLinkOpenMode: ['drawer', 'newTab', 'currentTab'],
   topBarLinkOpenMode: ['currentTab', 'currentTabIfNotHomepage', 'newTab'],
@@ -255,12 +258,15 @@ export function parseSettings(input: unknown): Settings {
   for (const key of Object.keys(result) as (keyof Settings)[]) {
     if (!Object.hasOwn(input, key))
       continue
-    const supplied = suppliedSettings[key]
+    const value = suppliedSettings[key]
     if (key === 'seriesStyles') {
-      result.seriesStyles = parseSeriesStyles(supplied)
+      result.seriesStyles = parseSeriesStyles(value)
       continue
     }
-    const value = key === 'customizeFont' && typeof supplied === 'boolean' ? 'recommend' : supplied
+    if (key === 'chineseFont' || key === 'latinFont' || key === 'numberFont') {
+      result[key] = parseFontSelection(value, key)
+      continue
+    }
     const fallback = result[key]
     const valid = Array.isArray(fallback)
       ? Array.isArray(value)

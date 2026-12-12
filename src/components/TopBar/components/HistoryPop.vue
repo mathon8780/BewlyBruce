@@ -7,13 +7,16 @@ import Empty from '~/components/Empty.vue'
 import Loading from '~/components/Loading.vue'
 import Progress from '~/components/Progress.vue'
 import { useAsyncTask } from '~/composables/useAsyncTask'
+import { useListAction } from '~/composables/useListAction'
 import { filterBlockedUploaders } from '~/logic/blockedUploaders'
 import { shouldHideChargeExclusive } from '~/logic/chargeExclusive'
 import type { HistoryResult, List as HistoryItem } from '~/models/history/history'
 import { Business } from '~/models/history/history'
 import api from '~/utils/api'
 import { calcCurrentTime } from '~/utils/dataFormatter'
-import { getCSRF, removeHttpFromUrl, scrollToTop } from '~/utils/main'
+import { removeHttpFromUrl, scrollToTop } from '~/utils/main'
+
+import { usePopupPagination } from '../usePopupPagination'
 
 const { t } = useI18n()
 const historys = reactive<Array<HistoryItem>>([])
@@ -41,9 +44,11 @@ const historyTabs = computed(() => [
  */
 const activatedTab = ref<number>(0)
 const { isLoading, loadFailed, run } = useAsyncTask()
+const { run: runAction } = useListAction()
 // when noMoreContent is true, the user can't scroll down to load more content
 const noMoreContent = ref<boolean>(false)
-const livePage = ref<number>(1)
+const business = computed(() => [Business.ARCHIVE, Business.LIVE, Business.ARTICLE][activatedTab.value])
+const nextViewAt = ref(0)
 const historysWrap = ref<HTMLElement>() as Ref<HTMLElement>
 
 watch(
@@ -53,53 +58,20 @@ watch(
       return
 
     historys.length = 0
+    nextViewAt.value = 0
     if (historysWrap.value)
       scrollToTop(historysWrap.value)
 
-    if (newVal === 0) {
-      getHistoryList(Business.ARCHIVE)
-    }
-    else if (newVal === 1) {
-      livePage.value = 1
-      getHistoryList(Business.LIVE)
-    }
-    else if (newVal === 2) {
-      getHistoryList(Business.ARTICLE)
-    }
+    noMoreContent.value = false
+    getHistoryList()
   },
   { immediate: true },
 )
-
-onMounted(() => {
-  if (historysWrap.value) {
-    historysWrap.value.addEventListener('scroll', () => {
-      // When you scroll to the bottom, they will automatically
-      // add the next page of data to the history list
-      if (
-        historysWrap.value.clientHeight + historysWrap.value.scrollTop >= historysWrap.value.scrollHeight - 20
-        && historys.length > 0
-        && !isLoading.value
-      ) {
-        if (activatedTab.value === 0 && !noMoreContent.value) {
-          getHistoryList(Business.ARCHIVE, historys[historys.length - 1].view_at)
-        }
-        else if (activatedTab.value === 1 && !noMoreContent.value) {
-          getHistoryList(Business.LIVE, historys[historys.length - 1].view_at)
-        }
-        else if (activatedTab.value === 2 && !noMoreContent.value) {
-          getHistoryList(Business.ARTICLE, historys[historys.length - 1].view_at)
-        }
-      }
-    })
-  }
-})
 
 function onClickTab(tabId: number) {
   // Prevent changing tab when loading, cuz it will cause a bug
   if (isLoading.value)
     return
-
-  noMoreContent.value = false
 
   activatedTab.value = tabId
   historyTabs.value.forEach((tab) => {
@@ -135,42 +107,43 @@ function getHistoryUrl(item: HistoryItem) {
   return ''
 }
 
-/**
- * Get history list
- * @param type
- * @param view_at Last viewed timestamp
- */
-function getHistoryList(type: Business, view_at = 0 as number) {
+function getHistoryList() {
   if (isLoading.value)
     return
   if (noMoreContent.value)
     return
 
   return run(
-    () => api.history.getHistoryList({ type, view_at }),
+    () => api.history.getHistoryList({ type: business.value, view_at: nextViewAt.value }),
     (res: HistoryResult) => {
       if (res.code !== 0)
         throw new Error(res.message)
       historys.push(...res.data.list)
+      nextViewAt.value = res.data.list.at(-1)?.view_at ?? 0
       noMoreContent.value = res.data.list.length < 20
     },
   )
 }
 
-function deleteHistoryItem(historyItem: HistoryItem) {
-  api.history
-    .deleteHistoryItem({
-      kid: `${historyItem.history.business}_${historyItem.history.oid}`,
-      csrf: getCSRF(),
-    })
-    .then((res) => {
-      if (res.code === 0) {
-        const index = historys.findIndex(item => item.kid === historyItem.kid)
-        if (index !== -1)
-          historys.splice(index, 1)
-      }
-    })
+function deleteHistoryItem(item: HistoryItem) {
+  const kid = `${item.history.business}_${item.history.oid}`
+  void runAction(
+    csrf => api.history.deleteHistoryItem({ kid, csrf }),
+    () => {
+      const index = historys.findIndex(row => row.kid === item.kid && row.history.business === item.history.business)
+      if (index !== -1)
+        historys.splice(index, 1)
+    },
+    kid,
+    item.title,
+  )
 }
+
+const canLoadMore = usePopupPagination(
+  historysWrap,
+  () => !isLoading.value && !loadFailed.value && !noMoreContent.value,
+  getHistoryList,
+)
 </script>
 
 <template>
@@ -220,25 +193,14 @@ function deleteHistoryItem(historyItem: HistoryItem) {
     <!-- historys wrapper -->
     <main overflow-hidden rounded="$bew-radius" flex="~ col gap-2" p="x-4">
       <!-- loading -->
-      <Button
-        v-if="loadFailed"
-        @click="
-          getHistoryList([Business.ARCHIVE, Business.LIVE, Business.ARTICLE][activatedTab], historys.at(-1)?.view_at)
-        "
-      >
+      <Button v-if="loadFailed" @click="getHistoryList">
         {{ $t('common.retry') }}
-      </Button>
-      <Button
-        v-else-if="!isLoading && !noMoreContent && historys.length && !visibleHistory.length"
-        @click="getHistoryList(Business.ARCHIVE, historys.at(-1)?.view_at)"
-      >
-        {{ $t('video_card.load_more') }}
       </Button>
       <Loading v-if="isLoading && !visibleHistory.length" h="full" flex="~ items-center" />
 
       <!-- empty -->
       <Empty
-        v-if="!isLoading && !visibleHistory.length && (!historys.length || noMoreContent)"
+        v-if="!isLoading && !loadFailed && !visibleHistory.length && !canLoadMore"
         pos="absolute top-0 left-0"
         bg="$bew-content"
         z="0"
@@ -407,6 +369,9 @@ function deleteHistoryItem(historyItem: HistoryItem) {
         </ALink>
       </TransitionGroup>
 
+      <Button v-if="canLoadMore" @click="getHistoryList">
+        {{ $t('video_card.load_more') }}
+      </Button>
       <!-- loading -->
       <Transition name="fade">
         <Loading v-if="isLoading && visibleHistory.length" m="-t-4" />

@@ -1,16 +1,9 @@
 <script setup lang="ts">
-import { onKeyStroke, useMouseInElement } from '@vueuse/core'
-
-import { useBewlyApp } from '~/composables/useAppProvider'
-import { useDelayedHover } from '~/composables/useDelayedHover'
-import { OVERLAY_SCROLL_BAR_SCROLL, TOP_BAR_VISIBILITY_CHANGE } from '~/constants/globalEvents'
-import { AppPage } from '~/enums/appEnums'
 import { settings } from '~/logic'
 import { lazyComponent } from '~/utils/lazyComponent'
-import { getUserID, isHomePage } from '~/utils/main'
-import emitter from '~/utils/mitt'
+import { isHomePage } from '~/utils/main'
 
-import { useTopBarData } from './useTopBarData'
+import { useTopBar } from './useTopBar'
 
 const ChannelsPop = lazyComponent(() => import('./components/ChannelsPop.vue'))
 const FavoritesPop = lazyComponent(() => import('./components/FavoritesPop.vue'))
@@ -22,322 +15,25 @@ const UploadPop = lazyComponent(() => import('./components/UploadPop.vue'))
 const WatchLaterPop = lazyComponent(() => import('./components/WatchLaterPop.vue'))
 const OldUserPanelPop = lazyComponent(() => import('./oldTopBarComponents/OldUserPanelPop.vue'))
 
-const { activatedPage, scrollbarRef, reachTop } = useBewlyApp()
-
-const mid = getUserID() || ''
+const bar = useTopBar('classic')
 const {
   userInfo,
+  mid,
   isLogin,
-  isAlive,
   unReadMessageCount,
   newMomentsCount,
-  getUnreadMessageCount,
-  getTopBarNewMomentsCount,
-} = useTopBarData()
+  reachTop,
+  hideTopBar,
+  showSearchBar,
+  showTopBar,
+  isTopBarFixed,
+  popupVisible,
+  toggleTopBarVisible,
+  handleScroll,
+  topBarItemElements,
+} = bar
 
-const hideTopBar = ref<boolean>(false)
-const headerTarget = ref(null)
-const { isOutside: isOutsideTopBar } = useMouseInElement(headerTarget)
-
-const favoritesPopRef = ref<any>()
-const momentsPopRef = ref()
-
-const scrollTop = ref<number>(0)
-const oldScrollTop = ref<number>(0)
-
-const isSearchPage = computed(() => {
-  if (/https?:\/\/search.bilibili.com\/.*$/.test(location.href))
-    return true
-  return false
-})
-
-const showSearchBar = computed(() => {
-  if (isHomePage()) {
-    if (settings.value.useOriginalBilibiliHomepage)
-      return true
-    if (activatedPage.value === AppPage.Search)
-      return false
-    if (settings.value.useSearchPageModeOnHomePage && activatedPage.value === AppPage.Home && reachTop.value)
-      return false
-  }
-  else {
-    if (isSearchPage.value)
-      return false
-  }
-  return true
-})
-
-const isTopBarFixed = computed(() => {
-  if (
-    (isHomePage() && settings.value.useOriginalBilibiliHomepage)
-    // video page
-    || /https?:\/\/(?:www.)?bilibili.com\/(?:video|list)\/.*/.test(location.href)
-    // anime playback & movie page
-    || /https?:\/\/(?:www.)?bilibili.com\/bangumi\/play\/.*/.test(location.href)
-    // moment page
-    || /https?:\/\/t.bilibili.com.*/.test(location.href)
-    // channel, anime, chinese anime, tv shows, movie, variety shows, mooc
-    || /https?:\/\/(?:www.)?bilibili.com\/(?:v|anime|guochuang|tv|movie|variety|mooc).*/.test(location.href)
-    // articles page
-    || /https?:\/\/(?:www.)?bilibili.com\/read\/home.*/.test(location.href)
-  ) {
-    return true
-  }
-  return false
-})
-
-const showTopBar = computed((): boolean => {
-  if (
-    // Creative center page
-    /https?:\/\/member.bilibili.com\/platform.*/.test(location.href)
-    // https://github.com/BewlyBewly/BewlyBewly/issues/1276
-    || /https?:\/\/(?:www\.)?bilibili\.com\/read\/(?:preview|pcpreview).*/.test(location.href)
-  ) {
-    return false
-  }
-  if (settings.value.showTopBar)
-    return true
-  return false
-})
-
-// #region Popups visibility control
-const popupVisible = reactive({
-  channels: false,
-  userPanel: false,
-  notifications: false,
-  moments: false,
-  favorites: false,
-  history: false,
-  watchLater: false,
-  upload: false,
-  more: false,
-})
-
-function closeAllTopBarPopup(exceptionKey?: keyof typeof popupVisible) {
-  Object.keys(popupVisible).forEach((key) => {
-    if (key !== exceptionKey)
-      popupVisible[key as keyof typeof popupVisible] = false
-  })
-}
-
-const rightSideInactive = computed(() => {
-  let isInactive = false
-  Object.entries(popupVisible).forEach(([key, value]) => {
-    if (value && key !== 'userPanel') {
-      isInactive = true
-    }
-  })
-  return isInactive
-})
-
-// Channels
-const channels = useDelayedHover({
-  beforeEnter: () => closeAllTopBarPopup('channels'),
-  enter: () => {
-    popupVisible.channels = true
-  },
-  leave: () => {
-    popupVisible.channels = false
-  },
-})
-
-// Avatar
-const avatar = useDelayedHover({
-  beforeEnter: () => closeAllTopBarPopup('userPanel'),
-  enter: () => {
-    popupVisible.userPanel = true
-  },
-  beforeLeave: () => {
-    popupVisible.userPanel = false
-  },
-  leave: () => {
-    popupVisible.userPanel = false
-  },
-})
-
-// Notifications
-const notifications = useDelayedHover({
-  beforeEnter: () => closeAllTopBarPopup('notifications'),
-  enter: () => {
-    popupVisible.notifications = true
-  },
-  leave: () => {
-    popupVisible.notifications = false
-  },
-})
-
-// Moments
-const moments = useDelayedHover({
-  beforeEnter: () => closeAllTopBarPopup('moments'),
-  enter: () => {
-    popupVisible.moments = true
-    momentsPopRef.value && momentsPopRef.value.checkIfHasNewMomentsThenUpdateMoments()
-  },
-  leave: () => {
-    popupVisible.moments = false
-  },
-})
-
-// Favorites
-const favorites = useDelayedHover({
-  beforeEnter: () => closeAllTopBarPopup('favorites'),
-  enter: () => {
-    popupVisible.favorites = true
-  },
-  leave: () => {
-    popupVisible.favorites = false
-  },
-})
-
-// History
-const history = useDelayedHover({
-  beforeEnter: () => closeAllTopBarPopup('history'),
-  enter: () => {
-    popupVisible.history = true
-  },
-  leave: () => {
-    popupVisible.history = false
-  },
-})
-
-// Watch Later
-const watchLater = useDelayedHover({
-  beforeEnter: () => closeAllTopBarPopup('watchLater'),
-  enter: () => {
-    popupVisible.watchLater = true
-  },
-  leave: () => {
-    popupVisible.watchLater = false
-  },
-})
-
-// Upload
-const upload = useDelayedHover({
-  beforeEnter: () => closeAllTopBarPopup('upload'),
-  enter: () => {
-    popupVisible.upload = true
-  },
-  leave: () => {
-    popupVisible.upload = false
-  },
-})
-
-// More
-const more = useDelayedHover({
-  beforeEnter: () => closeAllTopBarPopup(),
-  enter: () => {
-    popupVisible.more = true
-  },
-  leave: () => (popupVisible.more = false),
-})
-
-// #endregion
-
-watch(
-  () => settings.value.autoHideTopBar,
-  (newVal) => {
-    if (!newVal)
-      toggleTopBarVisible(true)
-  },
-)
-
-watch(
-  () => popupVisible.notifications,
-  (newVal, oldVal) => {
-    // Stop loading new message counts on the message page, because it resets to 0 when the
-    // users reads the messages on this page
-    if (oldVal === undefined && /https?:\/\/message.bilibili.com.*$/.test(location.href))
-      return
-
-    if (newVal === oldVal)
-      return
-
-    if (!newVal)
-      getUnreadMessageCount()
-  },
-  { immediate: true },
-)
-
-watch(
-  () => popupVisible.moments,
-  async (newVal, oldVal) => {
-    if (newVal === oldVal)
-      return
-
-    if (!newVal)
-      await getTopBarNewMomentsCount()
-  },
-  { immediate: true },
-)
-
-watch(
-  () => popupVisible.favorites,
-  (newVal, oldVal) => {
-    if (newVal === oldVal)
-      return
-    if (newVal) {
-      nextTick(() => {
-        if (favoritesPopRef.value)
-          favoritesPopRef.value.refreshFavoriteResources()
-      })
-    }
-  },
-)
-
-watch(activatedPage, () => {
-  toggleTopBarVisible(true)
-})
-
-onMounted(() => {
-  nextTick(() => {
-    if (!isAlive())
-      return
-    toggleTopBarVisible(true)
-
-    if (isHomePage() && !settings.value.useOriginalBilibiliHomepage) {
-      emitter.on(OVERLAY_SCROLL_BAR_SCROLL, handleScroll)
-    }
-    else {
-      window.addEventListener('scroll', handleScroll)
-    }
-  })
-})
-
-onUnmounted(() => {
-  window.removeEventListener('scroll', handleScroll)
-  emitter.off(OVERLAY_SCROLL_BAR_SCROLL, handleScroll)
-})
-
-function handleScroll() {
-  if (isHomePage() && !settings.value.useOriginalBilibiliHomepage) {
-    const osInstance = scrollbarRef.value?.osInstance()
-    scrollTop.value = osInstance.elements().viewport.scrollTop as number
-  }
-  else {
-    scrollTop.value = document.documentElement.scrollTop
-  }
-
-  if (scrollTop.value === 0)
-    toggleTopBarVisible(true)
-
-  if (settings.value.autoHideTopBar && isOutsideTopBar && scrollTop.value !== 0) {
-    if (scrollTop.value > oldScrollTop.value)
-      toggleTopBarVisible(false)
-    else toggleTopBarVisible(true)
-  }
-
-  oldScrollTop.value = scrollTop.value
-}
-
-// https://github.com/BewlyBewly/BewlyBewly/issues/1220
-onKeyStroke('/', () => {
-  toggleTopBarVisible(true)
-})
-
-function toggleTopBarVisible(visible: boolean) {
-  hideTopBar.value = !visible
-  emitter.emit(TOP_BAR_VISIBILITY_CHANGE, visible)
-}
+const rightSideInactive = computed(() => Object.entries(popupVisible).some(([key, visible]) => visible && key !== 'userPanel'))
 
 defineExpose({
   toggleTopBarVisible,
@@ -349,7 +45,7 @@ defineExpose({
   <Transition name="top-bar">
     <header
       v-if="showTopBar"
-      ref="headerTarget"
+      :ref="bar.headerTarget"
       w="full"
       transition="all 300 ease-in-out"
       :class="{ hide: hideTopBar }"
@@ -396,7 +92,7 @@ defineExpose({
         </Transition>
 
         <div shrink-0 flex="inline xl:1 justify-center">
-          <div :ref="(element) => (channels = element as HTMLElement)" z-1 relative w-fit mr-auto>
+          <div :ref="topBarItemElements.channels" z-1 relative w-fit mr-auto>
             <a
               href="//www.bilibili.com"
               target="_top"
@@ -460,11 +156,11 @@ defineExpose({
         </div>
 
         <!-- right content -->
-        <div class="right-side" flex="inline xl:1 justify-end items-center">
+        <div :key="mid" class="right-side" flex="inline xl:1 justify-end items-center">
           <!-- Avatar -->
           <div
             v-if="isLogin"
-            :ref="(element) => (avatar = element as HTMLElement)"
+            :ref="topBarItemElements.userPanel"
             class="avatar right-side-item relative"
             shadow="$bew-shadow-2"
             rounded-full
@@ -559,7 +255,7 @@ defineExpose({
               <div class="hidden lg:flex" gap-1>
                 <!-- Notifications -->
                 <div
-                  :ref="(element) => (notifications = element as HTMLElement)"
+                  :ref="topBarItemElements.notifications"
                   class="right-side-item"
                   :class="{ active: popupVisible.notifications }"
                 >
@@ -580,7 +276,7 @@ defineExpose({
 
                 <!-- Moments -->
                 <div
-                  :ref="(element) => (moments = element as HTMLElement)"
+                  :ref="topBarItemElements.moments"
                   class="right-side-item"
                   :class="{ active: popupVisible.moments }"
                 >
@@ -595,13 +291,13 @@ defineExpose({
                   </ALink>
 
                   <Transition name="slide-in">
-                    <MomentsPop v-if="popupVisible.moments" ref="momentsPopRef" class="bew-popover" />
+                    <MomentsPop v-if="popupVisible.moments" :ref="bar.momentsPopRef" class="bew-popover" />
                   </Transition>
                 </div>
 
                 <!-- Favorites -->
                 <div
-                  :ref="(element) => (favorites = element as HTMLElement)"
+                  :ref="topBarItemElements.favorites"
                   class="right-side-item"
                   :class="{ active: popupVisible.favorites }"
                 >
@@ -615,14 +311,14 @@ defineExpose({
 
                   <Transition name="slide-in">
                     <KeepAlive>
-                      <FavoritesPop v-if="popupVisible.favorites" ref="favoritesPopRef" class="bew-popover" ml--20px />
+                      <FavoritesPop v-if="popupVisible.favorites" class="bew-popover" ml--20px />
                     </KeepAlive>
                   </Transition>
                 </div>
 
                 <!-- History -->
                 <div
-                  :ref="(element) => (history = element as HTMLElement)"
+                  :ref="topBarItemElements.history"
                   class="right-side-item"
                   :class="{ active: popupVisible.history }"
                 >
@@ -637,7 +333,7 @@ defineExpose({
 
                 <!-- Watch later -->
                 <div
-                  :ref="(element) => (watchLater = element as HTMLElement)"
+                  :ref="topBarItemElements.watchLater"
                   class="right-side-item"
                   :class="{ active: popupVisible.watchLater }"
                 >
@@ -668,7 +364,7 @@ defineExpose({
 
               <!-- More -->
               <div
-                :ref="(element) => (more = element as HTMLElement)"
+                :ref="topBarItemElements.more"
                 class="right-side-item lg:!hidden flex"
                 :class="{ active: popupVisible.more }"
               >
@@ -682,7 +378,7 @@ defineExpose({
               </div>
 
               <!-- Upload -->
-              <div :ref="(element) => (upload = element as HTMLElement)" class="upload right-side-item">
+              <div :ref="topBarItemElements.upload" class="upload right-side-item">
                 <a
                   href="https://member.bilibili.com/platform/upload/video/frame"
                   target="_blank"

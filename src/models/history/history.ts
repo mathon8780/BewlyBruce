@@ -5,13 +5,13 @@ export interface HistoryResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   cursor: Cursor
   tab: Tab[]
   list: List[]
 }
 
-export interface Cursor {
+interface Cursor {
   max: number
   view_at: number
   business: Business | string
@@ -52,7 +52,7 @@ export interface List {
   live_status: number
 }
 
-export interface History {
+interface History {
   oid: number
   epid: number
   bvid: string
@@ -63,7 +63,7 @@ export interface History {
   dt: number
 }
 
-export interface Tab {
+interface Tab {
   type: string
   name: string
 }

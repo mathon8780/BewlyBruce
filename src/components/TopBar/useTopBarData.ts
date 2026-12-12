@@ -1,55 +1,68 @@
-import type { UnwrapNestedRefs } from 'vue'
-
 import api from '~/utils/api'
+import { getUserID } from '~/utils/main'
 
 import { updateInterval } from './notify'
 import type { UserInfo } from './types'
 import { useTopBarPolling } from './useTopBarPolling'
 
 export function useTopBarData() {
-  const userInfo = reactive<UserInfo | NonNullable<unknown>>({}) as UnwrapNestedRefs<UserInfo>
+  const userInfo = shallowRef<UserInfo>({} as UserInfo)
   const isLogin = ref<boolean | null>(null)
-  let unreadLoading = false
-  let momentsLoading = false
-  const { isActive, isAlive } = useTopBarPolling(getUserInfo, async () => {
-    if (isLogin.value !== true)
-      await getUserInfo()
-    await Promise.all([getUnreadMessageCount(), getTopBarNewMomentsCount()])
-  }, () => isLogin.value === null ? 10_000 : updateInterval)
+  const unReadMessageCount = ref(0)
+  const newMomentsCount = ref(0)
+  let account = getUserID()
+  let counts = createCounts()
+  const { isActive, isAlive } = useTopBarPolling(refresh, () => isLogin.value === null ? 10_000 : updateInterval)
 
-  async function getUserInfo() {
-    try {
-      const res = await api.user.getUserInfo()
-      if (!isAlive())
-        return
-
-      if (res.code === 0) {
-        isLogin.value = true
-        Object.assign(userInfo, res.data)
-      }
-      else if (res.code === -101) {
-        isLogin.value = false
-      }
-    }
-    catch (error) {
-      if (isAlive())
-        console.error(error)
-    }
+  function createCounts() {
+    return { messages: 0, direct: 0, unreadLoading: false, momentsLoading: false }
   }
 
-  // #region Notifications
-  const unReadMessageCount = ref<number>(0)
-  let lastMessageCount = 0
-  let lastDirectMessageCount = 0
+  function clearAccount() {
+    userInfo.value = {} as UserInfo
+    isLogin.value = null
+    counts = createCounts()
+    unReadMessageCount.value = 0
+    newMomentsCount.value = 0
+  }
+
+  async function refresh() {
+    const mid = getUserID()
+    if (account !== mid) {
+      account = mid
+      clearAccount()
+    }
+    const res = await api.user.getUserInfo()
+    if (!isActive() || mid !== getUserID())
+      return
+    if (res.code === -101 || res.data?.isLogin === false) {
+      clearAccount()
+      isLogin.value = false
+      return
+    }
+    if (res.code !== 0 || !res.data)
+      return
+    if (userInfo.value.mid !== res.data.mid)
+      clearAccount()
+    const firstLogin = !isLogin.value
+    userInfo.value = res.data
+    isLogin.value = true
+    // 消息页首次加载会自动清除未读标记。
+    await Promise.all([
+      firstLogin && location.hostname === 'message.bilibili.com' ? undefined : getUnreadMessageCount(),
+      getTopBarNewMomentsCount(),
+    ])
+  }
 
   async function getUnreadMessageCount() {
-    if (!isActive() || !isLogin.value || unreadLoading)
+    const current = counts
+    if (!isActive() || !isLogin.value || current.unreadLoading)
       return
 
-    unreadLoading = true
+    current.unreadLoading = true
     try {
       const [messages, dm] = await Promise.allSettled([api.notification.getUnreadMsg(), api.notification.getUnreadDm()])
-      if (!isActive())
+      if (!isActive() || current !== counts || account !== getUserID())
         return
       if (messages.status === 'fulfilled' && messages.value.code === 0 && messages.value.data) {
         let total = 0
@@ -57,42 +70,40 @@ export function useTopBarData() {
           if (key !== 'up' && key !== 'recv_reply' && key !== 'recv_like' && typeof value === 'number')
             total += value
         }
-        lastMessageCount = total
+        current.messages = total
       }
       if (dm.status === 'fulfilled' && dm.value.code === 0 && dm.value.data)
-        lastDirectMessageCount = typeof dm.value.data.follow_unread === 'number' ? dm.value.data.follow_unread : 0
-      unReadMessageCount.value = lastMessageCount + lastDirectMessageCount
+        current.direct = typeof dm.value.data.follow_unread === 'number' ? dm.value.data.follow_unread : 0
+      unReadMessageCount.value = current.messages + current.direct
     }
     catch (error) {
       console.error(error)
     }
     finally {
-      unreadLoading = false
+      current.unreadLoading = false
     }
   }
 
-  // #region Moments
-  const newMomentsCount = ref<number>(0)
-
   async function getTopBarNewMomentsCount() {
-    if (!isActive() || !isLogin.value || momentsLoading)
+    const current = counts
+    if (!isActive() || !isLogin.value || current.momentsLoading)
       return
 
-    momentsLoading = true
+    current.momentsLoading = true
     try {
       const res = await api.moment.getTopBarNewMomentsCount()
       const count = res.data?.update_info?.item?.count
-      if (isActive() && res.code === 0 && typeof count === 'number')
+      if (isActive() && current === counts && account === getUserID() && res.code === 0 && typeof count === 'number')
         newMomentsCount.value = count
     }
     catch (error) {
       console.error(error)
     }
     finally {
-      momentsLoading = false
+      current.momentsLoading = false
     }
   }
-  // #endregion
+
   return {
     userInfo,
     isLogin,

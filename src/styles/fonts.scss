@@ -1,13 +1,12 @@
-/** font-family 選用字型設定感謝 胡雨晴 hafterain (https://github.com/hafterain) 提供幫助 ❤️❤️❤️ */
-
 :root,
 :host {
-  --bew-fonts-basic: CJKEmDash, Numbers, Onest, ShangguSansSCVF, -apple-system, BlinkMacSystemFont, InterVariable, Inter,
-    "Segoe UI", Cantarell, "Noto Sans", "Roboto Flex", Roboto;
-  --bew-fonts-fallback: sans-serif, ui-sans-serif, system-ui, "Apple Color Emoji", "Twemoji Mozilla", "Noto Color Emoji",
-    "Segoe UI Emoji", "Segoe UI Symbol", emoji;
+  --bew-fonts: "Bewly Digits", "Bewly Latin", "Bewly Chinese", "Segoe UI", "Microsoft YaHei", "Segoe UI Emoji",
+    system-ui, sans-serif;
+}
 
-  --bew-fonts: bilifont, var(--bew-custom-fonts, var(--bew-fonts-basic), var(--bew-fonts-fallback));
+:host,
+.bewly-wrapper {
+  font-family: var(--bew-fonts);
 }
 
 .bewly-wrapper,
@@ -21,17 +20,16 @@
   }
 }
 
-.modify-fonts .bewly-wrapper,
-.bewly-design.modify-fonts,
-// Do not change the danmaku font because the Bilibili video player can change the font of danmaku
-.bewly-design.modify-fonts *:not(.bili-danmaku-x-dm),
+:root.bewly-design,
+// 弹幕字体由独立设置控制。
+:root.bewly-design *:not(.bili-danmaku-x-dm),
 // 热搜点评
-.bewly-design.modify-fonts .base-video-sections-v1 .video-sections-head_first-line .first-line-left .first-line-title,
+:root.bewly-design .base-video-sections-v1 .video-sections-head_first-line .first-line-left .first-line-title,
 // 接下来播放
-.bewly-design.modify-fonts .recommend-list-v1 .rec-title,
+:root.bewly-design .recommend-list-v1 .rec-title,
 // Font for the recommended video list on the right side of the video https://github.com/BewlyBewly/BewlyBewly/issues/1061
-.bewly-design.modify-fonts .card-box .info .title,
+:root.bewly-design .card-box .info .title,
 // Search page video card title https://search.bilibili.com/all?keyword=test
-.bewly-design.modify-fonts .bili-video-card .bili-video-card__info--tit {
+:root.bewly-design .bili-video-card .bili-video-card__info--tit {
   font-family: var(--bew-fonts);
 }

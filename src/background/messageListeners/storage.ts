@@ -42,7 +42,7 @@ async function updateBlockedUploader({ mid, name, avatar, expectedOperationId }:
 }
 
 export function setupStorageMessages() {
-  let writes = Promise.resolve()
+  const writes = new Map<string, Promise<void>>()
   browser.runtime.onMessage.addListener((message: unknown) => {
     const { storageWrite, blockedUploaderUpdate, favoriteSeasonCacheUpdate, favoriteCategoryOrderUpdate } = (message ?? {}) as {
       storageWrite?: StorageWrite
@@ -52,12 +52,15 @@ export function setupStorageMessages() {
     }
     if (!storageWrite && !blockedUploaderUpdate && !favoriteSeasonCacheUpdate && !favoriteCategoryOrderUpdate)
       return
-    const result = writes.then(async () => {
+    const queueKey = favoriteCategoryOrderUpdate
+      ? favoriteCategoryOrderKey(favoriteCategoryOrderUpdate.account)
+      : favoriteSeasonCacheUpdate ? FAVORITE_SEASON_CACHE_KEY : blockedUploaderUpdate ? BLOCKED_UPLOADERS_KEY : storageWrite!.key
+    const result = (writes.get(queueKey) ?? Promise.resolve()).then(async () => {
       if (favoriteCategoryOrderUpdate) {
         const { account } = favoriteCategoryOrderUpdate
         if (typeof account !== 'string' || !/^\d+$/.test(account))
           return
-        const key = favoriteCategoryOrderKey(account)
+        const key = queueKey
         const previous = (await browser.storage.local.get(key))[key]
         const updated = updateFavoriteCategoryOrder(previous, favoriteCategoryOrderUpdate)
         if (JSON.stringify(updated) !== JSON.stringify(previous))
@@ -88,7 +91,12 @@ export function setupStorageMessages() {
         await browser.storage.local.set({ [key]: value })
       }
     })
-    writes = result.then(() => {}, console.error)
+    const tail = result.then(() => {}, console.error)
+    writes.set(queueKey, tail)
+    void tail.then(() => {
+      if (writes.get(queueKey) === tail)
+        writes.delete(queueKey)
+    })
     return result
   })
 }

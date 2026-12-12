@@ -4,16 +4,14 @@
 
 ## 开发
 
-```powershell
-pnpm install --frozen-lockfile
-pnpm dev
-```
+运行 `pnpm install --frozen-lockfile`，再按浏览器选择一行。在第一个终端启动开发服务后，可在第二个终端启动测试浏览器，也可以手动加载扩展。
 
-默认 Vite 地址为 `http://localhost:3303`。Chrome 打开 `chrome://extensions/`，Edge 打开 `edge://extensions/`，启用开发者模式后加载仓库的 `extension/` 目录，再访问 Bilibili。
+| 浏览器 | 开发服务 | 测试浏览器 | 手动加载 |
+| --- | --- | --- | --- |
+| Chrome / Edge | `pnpm dev` | `pnpm start:chromium` | 在 `chrome://extensions/` 或 `edge://extensions/` 开启开发者模式，加载 `extension/` |
+| Firefox | `pnpm dev-firefox` | `pnpm start:firefox` | 在 `about:debugging#/runtime/this-firefox` 临时加载 `extension-firefox/manifest.json` |
 
-Firefox 使用 `pnpm dev-firefox` 和生成的 `extension-firefox/` 目录。开发服务持续运行时可刷新页面，修改清单后根据浏览器提示重新加载扩展。未启用的 popup/options 演示源码不进入生产构建。
-
-使用 `Ctrl+C` 停止开发服务后再生产构建，避免开发和生产任务同时写同一输出目录。
+Vite 默认地址为 `http://localhost:3303`。修改清单后按浏览器提示重新加载扩展。生产构建前用 `Ctrl+C` 停止开发服务，避免同时写入同一目录。
 
 ## 验证与生产构建
 
@@ -22,15 +20,13 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm knip
-pnpm build
-pnpm build-firefox
 ```
 
-`pnpm test` 执行一次必要回归测试。
+Knip 对未使用的导出类型和枚举成员给出警告，未使用的值导出会使检查失败。生产构建命令见下表。
 
 ## 多平台打包
 
-先用同一份源码执行 `pnpm build` 和 `pnpm build-firefox`，再执行 `pnpm run pack` 生成两端安装包。版本取自 `package.json`，生成目录与压缩包均不纳入 Git。
+先用同一份源码完成下表中的两端构建，再执行 `pnpm run pack` 生成两端安装包。版本取自 `package.json`，生成目录与压缩包均不纳入 Git。
 
 | 平台 | 构建 | 打包 | 产物 |
 | --- | --- | --- | --- |
@@ -45,7 +41,7 @@ Firefox 提审另需源码包。验证和打包使用同一份源码。干净工
 
 [CI / CD](../.github/workflows/ci.yml) 在分支推送、PR 和手动运行时执行代码检查、类型检查、测试、双端构建和打包。验证通过后可在对应运行记录的 Artifacts 中下载 `BewlyBruce`，保留 7 天。
 
-本地 release-it 配置只创建版本提交、标签和安装包，不自动推送。确认发布提交已包含工作流，且标签为 `v` 加上该提交的 `package.json` 版本后，在发布提交上执行以下命令。第二条命令会触发公开发布。
+本地执行 `pnpm run release` 会调用 release-it，按配置只创建版本提交、标签和安装包，不自动推送。确认发布提交已包含工作流，且标签为 `v` 加上该提交的 `package.json` 版本后，在发布提交上执行以下命令。第二条命令会触发公开发布。
 
 ```powershell
 git push origin main

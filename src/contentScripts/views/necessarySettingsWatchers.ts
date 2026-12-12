@@ -2,6 +2,7 @@ import { useI18n } from 'vue-i18n'
 
 import { LanguageType } from '~/enums/appEnums'
 import { accessKey, settings } from '~/logic'
+import { registerLocalFont } from '~/styles/localFonts'
 import { loadLocale } from '~/utils/i18n'
 import { getUserID, injectCSS } from '~/utils/main'
 
@@ -51,28 +52,11 @@ export function setupNecessarySettingsWatchers() {
   )
 
   watch(
-    [() => settings.value.customizeFont, () => settings.value.fontFamily],
-    () => {
-      // Set the default font family
-      if (!settings.value.fontFamily && settings.value.customizeFont !== 'custom') {
-        /* Do not wrap following line */
-        settings.value.fontFamily = `CJKEmDash, Numbers, Onest, ShangguSansSCVF, -apple-system, BlinkMacSystemFont, InterVariable, Inter, "Segoe UI", Cantarell, "Noto Sans", "Roboto Flex", Roboto, sans-serif, ui-sans-serif, system-ui, "Apple Color Emoji", "Twemoji Mozilla", "Noto Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", emoji`
-      }
-
-      // Remove the custom fonts first
-      document.documentElement.style.removeProperty('--bew-custom-fonts')
-
-      // Under default settings, revert to Bilibili's original font-family
-      if (settings.value.customizeFont === 'default') {
-        document.documentElement.classList.remove('modify-fonts')
-      }
-      else if (settings.value.customizeFont === 'recommend') {
-        document.documentElement.classList.add('modify-fonts')
-      }
-      else {
-        document.documentElement.classList.add('modify-fonts')
-        document.documentElement.style.setProperty('--bew-custom-fonts', settings.value.fontFamily)
-      }
+    [() => settings.value.chineseFont, () => settings.value.latinFont, () => settings.value.numberFont],
+    ([chinese, latin, digits], _, onCleanup) => {
+      onCleanup(registerLocalFont('chineseFont', chinese))
+      onCleanup(registerLocalFont('latinFont', latin))
+      onCleanup(registerLocalFont('numberFont', digits))
     },
     { immediate: true },
   )
@@ -83,7 +67,7 @@ export function setupNecessarySettingsWatchers() {
     () => {
       if (settings.value.overrideDanmakuFont) {
         danmakuFontStyleEl = injectCSS(`
-          .bewly-design.modify-fonts .bili-danmaku-x-dm {
+          :root.bewly-design .bili-danmaku-x-dm {
             font-family: var(--bew-fonts) !important;
           }
         `)

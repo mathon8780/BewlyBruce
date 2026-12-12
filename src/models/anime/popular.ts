@@ -4,7 +4,7 @@ export interface PopularAnimeResult {
   result: Result
 }
 
-export interface Result {
+interface Result {
   list: List[]
   note: string
 }
@@ -27,23 +27,23 @@ export interface List {
   url: string
 }
 
-export interface BadgeInfo {
+interface BadgeInfo {
   bg_color: string
   bg_color_night: string
   text: string
 }
 
-export interface IconFont {
+interface IconFont {
   name: string
   text: string
 }
 
-export interface NewEp {
+interface NewEp {
   cover: string
   index_show: string
 }
 
-export interface Stat {
+interface Stat {
   danmaku: number
   follow: number
   series_follow: number

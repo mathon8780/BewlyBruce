@@ -2,8 +2,6 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/contentScripts/index.ts",
-    "src/options/main.ts",
-    "src/popup/main.ts",
     "scripts/*.ts",
     "*.config.*"
   ],
@@ -16,8 +14,8 @@
     "uno.css"
   ],
   "rules": {
-    "types": "off",
-    "enumMembers": "off",
-    "exports": "off"
+    "types": "warn",
+    "enumMembers": "warn",
+    "exports": "error"
   }
 }

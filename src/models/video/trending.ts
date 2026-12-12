@@ -7,7 +7,7 @@ export interface TrendingResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   list: List[]
   no_more: boolean
 }
@@ -46,19 +46,19 @@ export interface List {
   up_from_v2?: number
 }
 
-export interface Dimension {
+interface Dimension {
   width: number
   height: number
   rotate: number
 }
 
-export interface Owner {
+interface Owner {
   mid: number
   name: string
   face: string
 }
 
-export interface RcmdReason {
+interface RcmdReason {
   content: string
   corner_mark: number
 }

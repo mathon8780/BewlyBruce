@@ -3,16 +3,16 @@ import { useI18n } from 'vue-i18n'
 import draggable from 'vuedraggable'
 import browser from 'webextension-polyfill'
 
-import Dialog from '~/components/Dialog.vue'
 import VirtualFeed from '~/components/VirtualFeed.vue'
 import { useBewlyApp } from '~/composables/useAppProvider'
 import { useFavoriteSeason } from '~/composables/useFavoriteSeason'
+import { requireActionSuccess } from '~/composables/useListAction'
 import { useNotification } from '~/composables/useNotification'
 import { useWindowedFeed } from '~/composables/useWindowedFeed'
 import { TOP_BAR_VISIBILITY_CHANGE } from '~/constants/globalEvents'
 import { settings } from '~/logic'
 import { blockedUploaders, isUploaderBlocked } from '~/logic/blockedUploaders'
-import type { CollectedCategory, CollectedFoldersResult, FavoriteSeasonVideo, FavoritesResult, Info as FavoriteFolderInfo, Media } from '~/models/video/favorite'
+import type { CollectedCategory, CollectedFoldersResult, FavoriteSeasonVideo, FavoritesResult, Media } from '~/models/video/favorite'
 import type { FavoritesCategoryResult, List as CategoryItem } from '~/models/video/favoriteCategory'
 import api from '~/utils/api'
 import type { FavoriteCategoryOrderUpdate } from '~/utils/favoriteCategoryOrder'
@@ -20,12 +20,15 @@ import { orderFavoriteCategories } from '~/utils/favoriteCategoryOrder'
 import { getCSRF, getUserID, openLinkToNewTab, removeHttpFromUrl } from '~/utils/main'
 import emitter from '~/utils/mitt'
 
+import FolderTransferDialog from './FolderTransferDialog.vue'
+import { useFolderPrivacy } from './useFolderPrivacy'
+
 const { t } = useI18n()
 const notify = useNotification()
 
 type TransferAction = 'copy' | 'move'
 type SelectedAction = 'unfavorite' | TransferAction
-type FavoriteItem = FavoriteSeasonVideo & Pick<Media, 'type' | 'link'>
+type FavoriteItem = FavoriteSeasonVideo & Pick<Media, 'type' | 'link'> & { fav_time?: number }
 const FOLDER_TYPE = 11
 const SEASON_TYPE = 21
 const CATEGORY_DRAG_DELAY = 300
@@ -50,9 +53,6 @@ const sidebarLabel = computed(() => t(browseSaved.value ? 'favorites.saved_categ
 const isSeason = computed(() => browseSaved.value && selectedSaved.value?.type === SEASON_TYPE)
 const season = useFavoriteSeason(() => getCSRF() ? getUserID() : '')
 const searchLabel = computed(() => t(isSeason.value ? 'favorites.search_collection' : 'favorites.search'))
-const armedPrivacy = ref<{ id: number, until: number }>()
-const savingPrivacy = ref<number>()
-let privacyTimer: ReturnType<typeof setTimeout> | undefined
 const activatedCategoryCover = ref('')
 const categoryCover = computed(() => (isSeason.value ? season.content.value?.cover : undefined) || activatedCategoryCover.value)
 const shouldMoveCtrlBarUp = ref(false)
@@ -62,6 +62,7 @@ const categoriesLoading = ref(false)
 const categoriesFailed = ref(false)
 const batchMode = ref(false)
 const selectedKeys = reactive(new Map<string, number | undefined>())
+const removedFavorites = reactive(new Set<string>())
 const isUpdating = ref(false)
 const reconciliation = ref<{ source: boolean, destination?: number }>()
 const actionsDisabled = computed(() => isUpdating.value || !!reconciliation.value)
@@ -69,11 +70,17 @@ const savedActionsDisabled = computed(() => actionsDisabled.value || categoriesL
 const canReorder = computed(() => browseSaved.value && !savedActionsDisabled.value
   && (savedCategories.value?.length ?? 0) > 1)
 const transferAction = ref<TransferAction>()
-const targetFolderID = ref<number>()
 const destinationFolders = computed(() => favoriteCategories.value.filter(folder => folder.id !== selectedCategory.value?.id))
 const { handleBackToTop } = useBewlyApp()
 let currentPageNum = 1
 let alive = true
+const { armedPrivacy, savingPrivacy, isPrivateFolder, privacyLabel, cancelPrivacy, handlePrivacy } = useFolderPrivacy(
+  favoriteCategories,
+  selectedCategory,
+  isUpdating,
+  actionsDisabled,
+  () => alive,
+)
 let categoryGeneration = 0
 let categoriesAccount = ''
 const PAGE_SIZE = 20
@@ -89,7 +96,7 @@ const {
   continueWindow,
 } = useWindowedFeed<FavoriteItem>({
   key: favoriteKey,
-  isVisible: item => !isUploaderBlocked(favoriteUploaderMid(item)),
+  isVisible: item => !removedFavorites.has(favoriteEntryKey(item)) && !isUploaderBlocked(favoriteUploaderMid(item)),
   pageRefresh: (): Promise<void> => isSeason.value ? season.refresh() : reset(),
   scrollTarget: () => 0,
   beforeLoading: () => {},
@@ -151,6 +158,11 @@ function favoriteKey(item: FavoriteItem) {
   return `${item.id}:${item.type}`
 }
 
+// 列表接口可能仍返回已删除的记录。重新收藏后，收藏时间不同，应正常显示。
+function favoriteEntryKey(item: FavoriteItem) {
+  return `${favoriteKey(item)}:${item.fav_time}`
+}
+
 function load() {
   return isSeason.value ? season.refresh() : loadFolder()
 }
@@ -207,13 +219,11 @@ function closeBatchMode() {
 function openTransferDialog(action: TransferAction) {
   if (actionsDisabled.value || !selectedKeys.size || !destinationFolders.value.length)
     return
-  targetFolderID.value = undefined
   transferAction.value = action
 }
 
 function closeTransferDialog() {
   transferAction.value = undefined
-  targetFolderID.value = undefined
 }
 
 function handleTopBarVisibility(val: boolean) {
@@ -341,10 +351,6 @@ async function toggleSavedMode() {
   await initData()
 }
 
-function isPrivateFolder(folder: { attr: number }) {
-  return (folder.attr & 1) === 1
-}
-
 async function saveCategoryOrder(items: CollectedCategory[], account: string, mode: FavoriteCategoryOrderUpdate['mode']) {
   const update: FavoriteCategoryOrderUpdate = { account, mode, keys: items.map(categoryKey) }
   const order: unknown = await browser.runtime.sendMessage({ favoriteCategoryOrderUpdate: update })
@@ -428,9 +434,7 @@ async function setCategoryFollowed(item: CollectedCategory, followed: boolean, c
   const request = item.type === SEASON_TYPE
     ? api.favorite[followed ? 'followFavoriteSeason' : 'unfollowFavoriteSeason']({ season_id: item.id, csrf })
     : api.favorite[followed ? 'followFavoriteFolder' : 'unfollowFavoriteFolder']({ media_id: item.id, csrf })
-  const response: { code: number, message: string } = await request
-  if (response.code !== 0)
-    throw new Error(response.message)
+  requireActionSuccess(await request)
 }
 
 async function unfollowSavedCategory(item: CollectedCategory) {
@@ -529,73 +533,6 @@ function measureCategoryTitle(event: Event) {
   title.style.setProperty('--category-title-duration', `${Math.max(650, distance * 22)}ms`)
 }
 
-function privacyLabel(folder: CategoryItem) {
-  const isPrivate = isPrivateFolder(folder)
-  const key = armedPrivacy.value?.id === folder.id
-    ? (isPrivate ? 'confirm_public' : 'confirm_private')
-    : (isPrivate ? 'make_public' : 'make_private')
-  return t(`favorites.${key}`, { folder: folder.title })
-}
-
-function cancelPrivacy() {
-  clearTimeout(privacyTimer)
-  armedPrivacy.value = undefined
-}
-
-async function handlePrivacy(folder: CategoryItem) {
-  const csrf = getCSRF()
-  const mid = getUserID()
-  if (actionsDisabled.value || !csrf || !mid)
-    return
-  const armed = armedPrivacy.value
-  cancelPrivacy()
-  if (!armed || armed.id !== folder.id || armed.until <= performance.now()) {
-    armedPrivacy.value = { id: folder.id, until: performance.now() + 3000 }
-    privacyTimer = setTimeout(cancelPrivacy, 3000)
-    return
-  }
-
-  const makePrivate = !isPrivateFolder(folder)
-  isUpdating.value = true
-  savingPrivacy.value = folder.id
-  try {
-    const result: { code: number, data?: FavoriteFolderInfo } = await api.favorite.getFavoriteFolderInfo({ media_id: folder.id })
-    const info = result.data
-    if (!alive || getUserID() !== mid || getCSRF() !== csrf)
-      return
-    if (result.code !== 0 || !info || String(info.mid) !== mid)
-      throw new Error('Favorite folder is unavailable')
-
-    if (makePrivate !== isPrivateFolder(info)) {
-      const update = await api.favorite.editFavoriteFolder({
-        media_id: folder.id,
-        title: info.title,
-        intro: info.intro,
-        cover: info.cover,
-        privacy: makePrivate ? 1 : 0,
-        csrf,
-      })
-      if (update?.code !== 0)
-        throw new Error(update?.message)
-    }
-    if (!alive || getUserID() !== mid)
-      return
-    const attr = makePrivate ? info.attr | 1 : info.attr & ~1
-    favoriteCategories.value = favoriteCategories.value.map(item => item.id === folder.id ? { ...item, attr } : item)
-    if (selectedCategory.value?.id === folder.id)
-      selectedCategory.value = { ...selectedCategory.value, attr }
-    notify.success(t(makePrivate ? 'favorites.now_private' : 'favorites.now_public'), { detail: folder.title })
-  }
-  catch {
-    if (alive)
-      notify.error(t('common.operation_failed'), { detail: folder.title })
-  }
-  finally {
-    isUpdating.value = false
-    savingPrivacy.value = undefined
-  }
-}
-
 async function changeSavedCategory(collection?: CollectedCategory) {
   disarmUnfollow()
   selectedSaved.value = collection
@@ -610,6 +547,7 @@ async function changeCategory(categoryItem: CategoryItem) {
 }
 
 async function resetCategoryView(cover = '') {
+  removedFavorites.clear()
   closeBatchMode()
   activatedCategoryCover.value = cover
   query.value = ''
@@ -648,8 +586,7 @@ async function handleClean() {
   isUpdating.value = true
   try {
     const res = await api.favorite.cleanFavoriteResources({ media_id: folder.id, csrf })
-    if (res?.code !== 0)
-      throw new Error(res?.message)
+    requireActionSuccess(res)
     if (alive) {
       closeBatchMode()
       notify.success(t('favorites.clean_success'), { detail: folder.title })
@@ -675,9 +612,9 @@ function handleUnfavorite(keys: string[]) {
   void runSelectedAction('unfavorite', keys)
 }
 
-function handleTransfer() {
+function handleTransfer(targetFolderID: number) {
   const action = transferAction.value
-  const target = destinationFolders.value.find(folder => folder.id === targetFolderID.value)
+  const target = destinationFolders.value.find(folder => folder.id === targetFolderID)
   if (action && target)
     void runSelectedAction(action, [...selectedKeys.keys()], target.id)
 }
@@ -692,6 +629,9 @@ async function runSelectedAction(action: SelectedAction, keys: string[], destina
 
   isUpdating.value = true
   const batchSize = 20
+  const entries = action === 'unfavorite'
+    ? new Map(folderResources.value.map(item => [favoriteKey(item), favoriteEntryKey(item)]))
+    : undefined
   let completed = 0
   let unconfirmed: string[] = []
   try {
@@ -707,14 +647,16 @@ async function runSelectedAction(action: SelectedAction, keys: string[], destina
       const res = action === 'unfavorite'
         ? await api.favorite.patchDelFavoriteResources({ resources, media_id: mediaID, csrf })
         : await api.favorite[action === 'copy' ? 'copyFavoriteResources' : 'moveFavoriteResources'](transferParams)
-      if (res?.code !== 0) {
-        if (typeof res?.code === 'number')
-          unconfirmed = []
-        throw new Error(res?.message)
-      }
+      if (typeof res?.code === 'number')
+        unconfirmed = []
+      requireActionSuccess(res)
       completed += batch.length
-      batch.forEach(key => selectedKeys.delete(key))
-      unconfirmed = []
+      for (const key of batch) {
+        selectedKeys.delete(key)
+        const entry = entries?.get(key)
+        if (entry && alive && selectedCategory.value?.id === mediaID && getUserID() === mid)
+          removedFavorites.add(entry)
+      }
     }
     if (alive) {
       closeBatchMode()
@@ -952,9 +894,9 @@ function favoriteUploaderMid(item: FavoriteItem) {
       </Button>
     </main>
 
-    <aside relative min-w-0 w="full md:40% lg:30% xl:25%" order="1 md:2">
+    <aside class="favorites-sidebar" relative min-w-0 w="full md:40% lg:30% xl:25%" order="1 md:2">
       <div
-        class="md:sticky md:top-120px md:my-10"
+        class="md:sticky md:top-120px"
         w-full h="auto md:[calc(100vh-160px)]"
         rounded="$bew-radius"
         overflow-hidden
@@ -1107,44 +1049,16 @@ function favoriteUploaderMid(item: FavoriteItem) {
       </div>
     </aside>
 
-    <Dialog
+    <FolderTransferDialog
       v-if="transferAction"
-      append-to-bewly-body
-      :title="t(transferAction === 'copy' ? 'favorites.copy_to' : 'favorites.move_to')"
-      :desc="t('favorites.selected_count', { count: selectedKeys.size })"
-      max-width="calc(100vw - 2rem)"
-      content-max-height="min(50dvh, 360px)"
-      :loading="isUpdating"
-      :confirm-disabled="targetFolderID === undefined"
+      :transfer-action="transferAction"
+      :selected-count="selectedKeys.size"
+      :destination-folders="destinationFolders"
+      :is-updating="isUpdating"
+      :actions-disabled="actionsDisabled"
       @confirm="handleTransfer"
       @close="closeTransferDialog"
-    >
-      <fieldset m-0 p-0 border-none>
-        <legend mb-2 text="sm $bew-text-2">
-          {{ t('favorites.target_folder') }}
-        </legend>
-        <label
-          v-for="folder in destinationFolders"
-          :key="folder.id"
-          flex="~ items-center gap-3"
-          rounded="$bew-radius"
-          p="x-2 y-2"
-          bg="hover:$bew-fill-2"
-          cursor-pointer
-        >
-          <input
-            v-model="targetFolderID"
-            name="favorite-destination"
-            type="radio"
-            :value="folder.id"
-            :disabled="actionsDisabled"
-            style="accent-color: var(--bew-theme-color)"
-            shrink-0
-          >
-          <span break-anywhere>{{ folder.title }}</span>
-        </label>
-      </fieldset>
-    </Dialog>
+    />
   </div>
   <Empty v-else mt-6 :description="t('common.please_log_in_first')">
     <Button type="primary" @click="jumpToLoginPage()">
@@ -1375,6 +1289,11 @@ function favoriteUploaderMid(item: FavoriteItem) {
 }
 
 @media (min-width: 768px) {
+  .favorites-sidebar {
+    // 列表清空时也保留吸顶空间，避免侧栏被父容器底部推高。
+    min-height: calc(100vh - var(--bew-top-bar-height) - 10px);
+  }
+
   .category-list {
     display: block;
     min-height: 0;

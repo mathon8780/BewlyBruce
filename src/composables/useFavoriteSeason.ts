@@ -30,7 +30,7 @@ export function useFavoriteSeason(getAccount: () => string) {
   const pending = new Map<string, Promise<FavoriteSeasonContent>>()
   let selected: SeasonSelection | undefined
 
-  function refreshInBackground(selection: SeasonSelection) {
+  function refreshInBackground(selection: SeasonSelection, previous?: FavoriteSeasonContent) {
     const { account, id, key } = selection
     const existing = pending.get(key)
     if (existing)
@@ -40,8 +40,11 @@ export function useFavoriteSeason(getAccount: () => string) {
       const startedAt = Date.now()
       const sameAccount = () => getAccount() === account
       const fresh = await fetchFavoriteSeason(api.favorite.getFavoriteSeason, id, sameAccount)
-      const cached = await readSnapshot(key)
-      const result = await fillFavoriteSeasonAvatars(fresh, cached?.content, async (mid, bvid) => {
+      if (sameAccount() && selected?.key === key && !content.value) {
+        content.value = fresh
+        isLoading.value = false
+      }
+      const result = await fillFavoriteSeasonAvatars(fresh, previous, async (mid, bvid) => {
         if (!sameAccount())
           return
         const { code, data } = await api.video.getVideoInfo({ bvid }, { signal: AbortSignal.timeout(2500) })
@@ -77,14 +80,16 @@ export function useFavoriteSeason(getAccount: () => string) {
     isLoading.value = !content.value
     loadFailed.value = false
     try {
+      let previous = content.value
       if (restore) {
         const cached = await readSnapshot(selection.key)
+        previous = cached?.content
         if (cached && current()) {
           content.value = cached.content
           isLoading.value = false
         }
       }
-      const fresh = await refreshInBackground(selection)
+      const fresh = await refreshInBackground(selection, previous)
       if (current() && !sameFavoriteSeason(content.value, fresh))
         content.value = fresh
     }

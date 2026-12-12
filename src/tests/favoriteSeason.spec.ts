@@ -187,3 +187,28 @@ it('scopes snapshots to the signed-in account and rejects older overlapping resu
   expect(mock.send).not.toHaveBeenCalled()
   expect(updateFavoriteSeasonCache(mock.stored, { key: '1:9', snapshot: { startedAt: 0, checkedAt: 3, content } })).toBeUndefined()
 })
+
+it('rejects empty, short, duplicate and oversized pages without replacing the cache', async () => {
+  const old = seed('1:9', [video(3)])
+  const feed = useFavoriteSeason(() => '1')
+  for (const page of [response([], 2), response([video(1)], 2), response([video(1), video(1)]), response([video(1)], 0)]) {
+    mock.request.mockResolvedValueOnce(page)
+    await feed.open(9)
+    expect(feed.loadFailed.value).toBe(true)
+    expect(feed.content.value).toEqual(old)
+  }
+  expect(mock.send).not.toHaveBeenCalled()
+})
+
+it('renders the collection before avatar lookup finishes', async () => {
+  const avatar = deferred<{ code: number }>()
+  mock.request.mockResolvedValue(response([video(1)]))
+  mock.videoInfo.mockReturnValue(avatar.promise)
+  const feed = useFavoriteSeason(() => '1')
+  const loading = feed.open(9)
+  await vi.waitFor(() => expect(mock.videoInfo).toHaveBeenCalledOnce())
+  expect(feed.isLoading.value).toBe(false)
+  expect(feed.content.value?.items).toEqual([video(1)])
+  avatar.resolve({ code: -404 })
+  await loading
+})

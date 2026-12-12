@@ -4,74 +4,55 @@ import { useI18n } from 'vue-i18n'
 import { settings } from '~/logic'
 import api from '~/utils/api'
 
+import type { UnReadDm, UnReadMessage } from '../types'
+
 const emit = defineEmits<{
   (e: 'itemClick', item: { name: string, url: string, unreadCount: number, icon: string }): void
 }>()
 
 const { t } = useI18n()
+const messages = shallowRef<UnReadMessage>()
+const direct = shallowRef<UnReadDm>()
 const list = computed((): { name: string, url: string, unreadCount: number, icon: string }[] => [
   {
     name: t('topbar.noti_dropdown.replys'),
     url: 'https://message.bilibili.com/#/reply',
-    unreadCount: 0,
+    unreadCount: messages.value?.recv_reply ?? 0,
     icon: 'i-solar:reply-2-bold-duotone',
   },
   {
     name: t('topbar.noti_dropdown.mentions'),
     url: 'https://message.bilibili.com/#/at',
-    unreadCount: 0,
+    unreadCount: messages.value?.at ?? 0,
     icon: 'i-solar:mention-circle-bold-duotone',
   },
   {
     name: t('topbar.noti_dropdown.likes'),
     url: 'https://message.bilibili.com/#/love',
-    unreadCount: 0,
+    unreadCount: messages.value?.recv_like ?? 0,
     icon: 'i-solar:like-bold-duotone',
   },
   {
     name: t('topbar.noti_dropdown.messages'),
     url: 'https://message.bilibili.com/#/system',
-    unreadCount: 0,
+    unreadCount: messages.value?.sys_msg ?? 0,
     icon: 'i-solar:chat-line-bold-duotone',
   },
   {
     name: t('topbar.noti_dropdown.chats'),
     url: 'https://message.bilibili.com/#/whisper',
-    unreadCount: 0,
+    unreadCount: direct.value?.follow_unread ?? 0,
     icon: 'i-solar:chat-round-bold-duotone',
   },
 ])
 
-onMounted(() => {
-  getUnreadMessageCount()
+onMounted(async () => {
+  const [msg, dm] = await Promise.allSettled([api.notification.getUnreadMsg(), api.notification.getUnreadDm()])
+  if (msg.status === 'fulfilled' && msg.value?.code === 0)
+    messages.value = msg.value.data
+  if (dm.status === 'fulfilled' && dm.value?.code === 0)
+    direct.value = dm.value.data
 })
-
-function getUnreadMessageCount() {
-  api.notification.getUnreadMsg().then((res) => {
-    if (res.code === 0) {
-      const resData = res.data
-
-      list.value[0].unreadCount = resData.recv_reply
-      list.value[1].unreadCount = resData.at
-      list.value[2].unreadCount = resData.recv_like
-      list.value[3].unreadCount = resData.sys_msg
-    }
-  }).catch(() => {
-    list.value[0].unreadCount = 0
-    list.value[1].unreadCount = 0
-    list.value[2].unreadCount = 0
-    list.value[3].unreadCount = 0
-  })
-
-  api.notification.getUnreadDm().then((res) => {
-    if (res.code === 0) {
-      const resData = res.data
-      list.value[4].unreadCount = resData.follow_unread
-    }
-  }).catch(() => {
-    list.value[4].unreadCount = 0
-  })
-}
 
 function handleClick(event: MouseEvent, item: { name: string, url: string, unreadCount: number, icon: string }) {
   if (settings.value.openNotificationsPageAsDrawer) {

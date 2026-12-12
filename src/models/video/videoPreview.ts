@@ -5,7 +5,7 @@ export interface VideoPreviewResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   from: string
   result: string
   message: string
@@ -26,7 +26,7 @@ export interface Data {
   last_play_cid: number
 }
 
-export interface Durl {
+interface Durl {
   order: number
   length: number
   size: number
@@ -36,7 +36,7 @@ export interface Durl {
   backup_url: string[] | null
 }
 
-export interface SupportFormat {
+interface SupportFormat {
   quality: number
   format: string
   new_description: string
@@ -45,7 +45,7 @@ export interface SupportFormat {
   codecs: null
 }
 
-export interface Volume {
+interface Volume {
   measured_i: number
   measured_lra: number
   measured_tp: number

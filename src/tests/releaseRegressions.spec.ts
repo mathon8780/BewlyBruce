@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
   removeHistory: vi.fn(),
   getUnreadMsg: vi.fn(),
   getUnreadDm: vi.fn(),
-  initializePoll: vi.fn(),
+  user: vi.fn(),
+  moments: vi.fn(),
 }))
 
 vi.mock('~/logic', async () => {
@@ -28,14 +29,9 @@ vi.mock('~/components/SearchBar/searchHistoryProvider', () => ({
 }))
 vi.mock('~/utils/api', () => ({
   default: {
-    user: { getUserInfo: async () => ({ code: 0, data: {} }) },
+    user: { getUserInfo: mocks.user },
+    moment: { getTopBarNewMomentsCount: mocks.moments },
     notification: { getUnreadMsg: mocks.getUnreadMsg, getUnreadDm: mocks.getUnreadDm },
-  },
-}))
-vi.mock('~/components/TopBar/useTopBarPolling', () => ({
-  useTopBarPolling(initialize: () => Promise<void>) {
-    mocks.initializePoll(initialize)
-    return { isActive: () => true, isAlive: () => true }
   },
 }))
 vi.mock('vue-toastification', () => ({ useToast: () => ({ error: vi.fn() }) }))
@@ -144,15 +140,63 @@ it('keeps a confirmed search-history deletion when the input is focused again', 
 })
 
 it('refreshes successful unread counts while preserving an unavailable source', async () => {
-  const data = useTopBarData()
-  await mocks.initializePoll.mock.calls[0][0]()
+  mocks.user.mockResolvedValue({ code: 0, data: { mid: 1 } })
+  mocks.moments.mockResolvedValue({ code: 0, data: { update_info: { item: { count: 3 } } } })
   mocks.getUnreadMsg.mockResolvedValueOnce({ code: 0, data: { reply: 4, up: 12 } })
   mocks.getUnreadDm.mockResolvedValueOnce({ code: -403 })
-  await data.getUnreadMessageCount()
+  const data = mountTopBarData()
+  await settle()
   expect(data.unReadMessageCount.value).toBe(4)
+  expect(data.newMomentsCount.value).toBe(3)
 
   mocks.getUnreadMsg.mockRejectedValueOnce(new Error('offline'))
   mocks.getUnreadDm.mockResolvedValueOnce({ code: 0, data: { follow_unread: 2 } })
   await data.getUnreadMessageCount()
   expect(data.unReadMessageCount.value).toBe(6)
+})
+
+function mountTopBarData() {
+  let data!: ReturnType<typeof useTopBarData>
+  app = createApp({
+    setup() {
+      data = useTopBarData()
+      return () => h('header')
+    },
+  })
+  app.mount(document.createElement('div'))
+  return data
+}
+
+it('discards previous account totals and late replies when returning to the tab', async () => {
+  const late = Promise.withResolvers<unknown>()
+  mocks.user.mockResolvedValueOnce({ code: 0, data: { mid: 1 } })
+    .mockResolvedValueOnce({ code: 0, data: { mid: 2 } })
+    .mockResolvedValueOnce({ code: -101 })
+  mocks.moments.mockResolvedValue({ code: 0, data: {} })
+  mocks.getUnreadMsg.mockResolvedValueOnce({ code: 0, data: { reply: 7 } })
+    .mockReturnValueOnce(late.promise)
+    .mockResolvedValueOnce({ code: -403 })
+  mocks.getUnreadDm.mockResolvedValue({ code: 0, data: { follow_unread: 1 } })
+  document.cookie = 'DedeUserID=1'
+  vi.useFakeTimers()
+  try {
+    const data = mountTopBarData()
+    await settle()
+    expect(data.unReadMessageCount.value).toBe(8)
+    const oldRequest = data.getUnreadMessageCount()
+    document.cookie = 'DedeUserID=2'
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(data.userInfo.value.mid).toBe(2)
+    late.resolve({ code: 0, data: { reply: 20 } })
+    await oldRequest
+    expect(data.unReadMessageCount.value).toBe(1)
+    await vi.advanceTimersByTimeAsync(300_000)
+    expect(data.isLogin.value).toBe(false)
+    expect(data.unReadMessageCount.value).toBe(0)
+  }
+  finally {
+    document.cookie = 'DedeUserID=; Max-Age=0'
+    vi.useRealTimers()
+  }
 })

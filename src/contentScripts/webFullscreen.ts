@@ -1,11 +1,41 @@
 const playerSelector = '#bilibili-player.mode-webscreen:has(.bpx-player-container[data-screen="web"])'
+const fullscreenPlayer = '#bilibili-player .bpx-player-container:is([data-screen="web"], [data-screen="full"])'
 const heightProperty = '--bewly-web-fullscreen-height'
 const resizeSettleDelay = 160
 
 export function stabilizeWebFullscreen() {
   const root = document.documentElement
   const style = document.createElement('style')
-  style.textContent = `html ${playerSelector} { height: var(${heightProperty}) !important; }`
+  style.textContent = `
+    html ${playerSelector} { height: var(${heightProperty}) !important; }
+
+    ${fullscreenPlayer} .bpx-player-dm-root {
+      justify-content: center;
+    }
+    ${fullscreenPlayer} :is(.bpx-player-dm-switch, .bpx-player-dm-setting) {
+      margin-right: 8px !important;
+    }
+    ${fullscreenPlayer} .bpx-player-video-inputbar {
+      box-sizing: border-box;
+      flex: 0 1 auto !important;
+      width: 550px !important;
+      min-width: 0 !important;
+      margin-inline: 0 !important;
+    }
+    ${fullscreenPlayer} .bpx-player-ctrl-time:has(+ .bpx-player-ctrl-viewpoint) {
+      margin-right: 0 !important;
+    }
+    ${fullscreenPlayer} .bpx-player-ctrl-time + .bpx-player-ctrl-viewpoint {
+      margin-left: 50px !important;
+    }
+    ${fullscreenPlayer} .bpx-player-dm-hint,
+    ${fullscreenPlayer} .bpx-player-ctrl-viewpoint-text {
+      display: none !important;
+    }
+    ${fullscreenPlayer} .bpx-player-ctrl-viewpoint-content::before {
+      content: "章节";
+    }
+  `
   root.append(style)
 
   let width = window.innerWidth

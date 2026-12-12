@@ -5,7 +5,7 @@ export interface WatchListResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   list: List[]
   pn: number
   ps: number
@@ -67,28 +67,28 @@ export interface List {
   subtitle_25?: string
 }
 
-export interface Area {
+interface Area {
   id: number
   name: Name
 }
 
-export enum Name {
+enum Name {
   中国大陆 = '中国大陆',
   日本 = '日本',
 }
 
-export enum Badge {
+enum Badge {
   Empty = '',
   会员专享 = '会员专享',
   独家 = '独家',
 }
 
-export enum BadgeEp {
+enum BadgeEp {
   Empty = '',
   会员 = '会员',
 }
 
-export interface BadgeInfo {
+interface BadgeInfo {
   text?: Badge
   bg_color: BgColor
   bg_color_night: BgColorNight
@@ -96,43 +96,43 @@ export interface BadgeInfo {
   multi_img: MultiImg
 }
 
-export enum BgColor {
+enum BgColor {
   Fb7299 = '#FB7299',
   The00C0Ff = '#00C0FF',
 }
 
-export enum BgColorNight {
+enum BgColorNight {
   Bb5B76 = '#BB5B76',
   The0B91Be = '#0B91BE',
 }
 
-export interface MultiImg {
+interface MultiImg {
   color: string
   medium_remind: string
 }
 
-export interface BadgeInfos {
+interface BadgeInfos {
   content_attr?: BadgeInfo
   vip_or_pay?: BadgeInfo
 }
 
-export interface ConfigAttrs {
+interface ConfigAttrs {
   highlight_ineffective_hd?: HighlightIneffective
   highlight_ineffective_ott?: HighlightIneffective
   highlight_ineffective_pink?: HighlightIneffective
   cc_on_lock?: CcOnLock
 }
 
-export interface CcOnLock {
+interface CcOnLock {
   type_url: string
   value: string
 }
 
-export interface HighlightIneffective {
+interface HighlightIneffective {
   type_url: string
 }
 
-export interface FirstEpInfo {
+interface FirstEpInfo {
   id: number
   cover: string
   title: string
@@ -142,13 +142,13 @@ export interface FirstEpInfo {
   index_show?: string
 }
 
-export interface Producer {
+interface Producer {
   mid: number
   type: number
   is_contribute?: number
 }
 
-export interface Publish {
+interface Publish {
   pub_time: string | Date
   pub_time_show: string
   release_date: string | Date
@@ -156,12 +156,12 @@ export interface Publish {
   pub_time_show_db?: string
 }
 
-export interface Rating {
+interface Rating {
   score: number
   count: number
 }
 
-export interface Rights {
+interface Rights {
   allow_review: number
   is_selection: number
   selection_style: number
@@ -172,19 +172,19 @@ export interface Rights {
   allow_bp_rank?: number
 }
 
-export interface DemandEndTime {}
+interface DemandEndTime {}
 
-export enum SeasonTypeName {
+enum SeasonTypeName {
   国创 = '国创',
   番剧 = '番剧',
 }
 
-export enum SeasonVersion {
+enum SeasonVersion {
   Movie = 'movie',
   Tv = 'tv',
 }
 
-export interface Section {
+interface Section {
   section_id: number
   season_id: number
   limit_group: number
@@ -197,13 +197,13 @@ export interface Section {
   attr?: number
 }
 
-export enum Copyright {
+enum Copyright {
   Bilibili = 'bilibili',
   Dujia = 'dujia',
   Ugc = 'ugc',
 }
 
-export interface Series {
+interface Series {
   series_id: number
   title: string
   season_count: number
@@ -211,7 +211,7 @@ export interface Series {
   series_ord: number
 }
 
-export interface Stat {
+interface Stat {
   follow: number
   view: number
   danmaku: number

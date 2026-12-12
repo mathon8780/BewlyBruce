@@ -1,6 +1,6 @@
 export const BLOCKED_UPLOADERS_KEY = 'blockedUploaders'
 
-export interface BlockedUploader {
+interface BlockedUploader {
   name: string
   avatar?: string
   operationId?: string

@@ -5,29 +5,16 @@ import { settings } from '~/logic'
 
 import SettingsItem from '../components/SettingsItem.vue'
 import SettingsItemGroup from '../components/SettingsItemGroup.vue'
+import FontSettings from './FontSettings.vue'
 
 const { t, locale } = useI18n()
 
-const langOptions = computed(() => {
-  return [
-    {
-      label: t('settings.select_language_opt.english'),
-      value: 'en',
-    },
-    {
-      label: t('settings.select_language_opt.mandarin_cn'),
-      value: 'cmn-CN',
-    },
-    {
-      label: t('settings.select_language_opt.mandarin_tw'),
-      value: 'cmn-TW',
-    },
-    {
-      label: t('settings.select_language_opt.jyut'),
-      value: 'jyut',
-    },
-  ]
-})
+const langOptions = [
+  { label: 'English', value: 'en' },
+  { label: '简体中文', value: 'cmn-CN' },
+  { label: '繁體中文', value: 'cmn-TW' },
+  { label: '廣東話', value: 'jyut' },
+]
 
 const openModeOptions = computed(() => {
   return [
@@ -59,23 +46,6 @@ const videoCardOpenModeOptions = computed(() => {
     {
       label: t('settings.link_opening_behavior_opt.new_tab'),
       value: 'newTab',
-    },
-  ]
-})
-
-const fontPreferenceOptions = computed(() => {
-  return [
-    {
-      label: t('settings.customize_font_opt.default'),
-      value: 'default',
-    },
-    {
-      label: t('settings.customize_font_opt.recommend'),
-      value: 'recommend',
-    },
-    {
-      label: t('settings.customize_font_opt.custom'),
-      value: 'custom',
     },
   ]
 })
@@ -114,13 +84,7 @@ watch(
       <SettingsItem :title="$t('settings.select_language')">
         <Select v-model="settings.language" :options="langOptions" w="full" />
       </SettingsItem>
-      <SettingsItem :title="$t('settings.customize_font')">
-        <Select v-model="settings.customizeFont" :options="fontPreferenceOptions" w="full" />
-        <template v-if="settings.customizeFont === 'custom'" #bottom>
-          <Input v-model="settings.fontFamily" @keydown.stop.passive="() => {}" />
-          <div text="sm $bew-text-2" mt-1 v-html="t('settings.customize_font_desc')" />
-        </template>
-      </SettingsItem>
+      <FontSettings />
       <SettingsItem
         :title="$t('settings.remove_the_indent_from_chinese_punctuation')"
         :desc="$t('settings.remove_the_indent_from_chinese_punctuation_desc')"

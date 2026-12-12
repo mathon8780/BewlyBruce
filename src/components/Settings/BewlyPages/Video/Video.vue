@@ -14,11 +14,12 @@ import SettingsItemGroup from '../../components/SettingsItemGroup.vue'
       <SettingsItem :title="$t('settings.block_ads_and_promotions')" :desc="$t('settings.block_ads_and_promotions_desc')">
         <Radio v-model="settings.blockAdsAndPromotions" />
       </SettingsItem>
+      <SettingsItem :title="$t('settings.hide_video_tags')">
+        <Radio v-model="settings.hideVideoTags" />
+      </SettingsItem>
       <SettingsItem :title="$t('settings.block_at_comments')" :desc="$t('settings.block_at_comments_desc')">
         <Radio v-model="settings.blockAtComments" />
       </SettingsItem>
-    </SettingsItemGroup>
-    <SettingsItemGroup :title="$t('settings.group_playback_page')">
       <SettingsItem :title="$t('settings.block_related_videos')" :desc="$t('settings.block_related_videos_desc')">
         <Radio v-model="settings.blockRelatedVideos" />
       </SettingsItem>

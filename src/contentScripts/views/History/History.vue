@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import VirtualFeed from '~/components/VirtualFeed.vue'
 import { useBewlyApp } from '~/composables/useAppProvider'
+import { useListAction } from '~/composables/useListAction'
 import { useNotification } from '~/composables/useNotification'
 import { provideVideoCardState } from '~/composables/useVideoCardState'
 import { filterBlockedUploaders } from '~/logic/blockedUploaders'
@@ -30,7 +31,7 @@ const keyword = ref<string>()
 const historyStatus = ref<boolean>()
 const loadFailed = ref(false)
 const windowFull = ref(false)
-const isUpdating = ref(false)
+const { run: runHistoryAction, isUpdating } = useListAction()
 const deletedKeys = new Set<HistoryItem['kid']>()
 const { handlePageRefresh, handleReachBottom, haveScrollbar, handleBackToTop } = useBewlyApp()
 const generation = requestGeneration()
@@ -151,31 +152,11 @@ function handleSearch() {
   void resetHistory()
 }
 
-async function runHistoryAction(action: () => Promise<{ code: number, message?: string }>, onSuccess: () => void) {
-  if (isUpdating.value || !getCSRF())
-    return
-  isUpdating.value = true
-  try {
-    const response = await action()
-    if (response.code !== 0)
-      throw new Error(response.message)
-    if (alive)
-      onSuccess()
-  }
-  catch {
-    if (alive)
-      notify.error(t('common.operation_failed'))
-  }
-  finally {
-    isUpdating.value = false
-  }
-}
-
 function deleteHistoryItem(historyItem: HistoryItem) {
   void runHistoryAction(
-    () => api.history.deleteHistoryItem({
+    csrf => api.history.deleteHistoryItem({
       kid: `${historyItem.history.business}_${historyItem.history.oid}`,
-      csrf: getCSRF(),
+      csrf,
     }),
     () => {
       deletedKeys.add(historyItem.kid)
@@ -241,7 +222,7 @@ async function getHistoryPauseStatus() {
 
 function setHistoryPauseStatus(isPause: boolean) {
   void runHistoryAction(
-    () => api.history.setHistoryPauseStatus({ csrf: getCSRF(), switch: isPause }),
+    csrf => api.history.setHistoryPauseStatus({ csrf, switch: isPause }),
     () => {
       pauseStatusChanged = true
       historyStatus.value = isPause
@@ -251,7 +232,7 @@ function setHistoryPauseStatus(isPause: boolean) {
 
 function clearAllHistory() {
   void runHistoryAction(
-    () => api.history.clearAllHistory({ csrf: getCSRF() }),
+    csrf => api.history.clearAllHistory({ csrf }),
     () => {
       generation.invalidate()
       deletedKeys.clear()

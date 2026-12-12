@@ -5,7 +5,7 @@ export interface FavoritesCategoryResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   count: number
   list: List[]
   season: null

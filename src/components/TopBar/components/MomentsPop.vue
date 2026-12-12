@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
-import { useEventListener } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
 import Empty from '~/components/Empty.vue'
 import Loading from '~/components/Loading.vue'
 import Tooltip from '~/components/Tooltip.vue'
+import { useAsyncTask } from '~/composables/useAsyncTask'
+import { useListAction } from '~/composables/useListAction'
 import { settings } from '~/logic'
 import type { TopBarLiveMomentResult } from '~/models/moment/topBarLiveMoment'
 import type { TopBarMomentResult } from '~/models/moment/topBarMoment'
 import api from '~/utils/api'
 import { isChargeExclusive } from '~/utils/chargeExclusive'
-import { getCSRF, scrollToTop } from '~/utils/main'
+import { scrollToTop } from '~/utils/main'
+
+import { usePopupPagination } from '../usePopupPagination'
 
 type MomentType = 'video' | 'live' | 'article'
 interface MomentTab {
@@ -36,7 +39,7 @@ const { t } = useI18n()
 const moments = reactive<MomentCard[]>([])
 const visibleMoments = computed(() => moments.map((moment, index) => ({ moment, index }))
   .filter(({ moment }) => !settings.value.blockChargeExclusive || !moment.chargeExclusive))
-const addedWatchLaterList = reactive<number[]>([])
+const addedWatchLaterList = reactive(new Set<number>())
 const momentTabs = computed((): MomentTab[] => {
   return [
     {
@@ -54,8 +57,9 @@ const momentTabs = computed((): MomentTab[] => {
   ]
 })
 const selectedMomentTab = ref<MomentTab>(momentTabs.value[0])
-const isLoading = ref(false)
-const loadFailed = ref(false)
+const { isLoading, loadFailed, run } = useAsyncTask()
+const { run: runAction } = useListAction()
+const retryUpdates = ref(false)
 const noMoreContent = ref<boolean>(false) // when noMoreContent is true, the user can't scroll down to load more content
 const livePage = ref<number>(1)
 const momentsWrap = ref()
@@ -77,20 +81,6 @@ watch(
   { immediate: true },
 )
 
-onMounted(() => {
-  if (momentsWrap.value) {
-    useEventListener(momentsWrap, 'scroll', () => {
-      if (
-        momentsWrap.value.clientHeight + momentsWrap.value.scrollTop >= momentsWrap.value.scrollHeight - 20
-        && moments.length > 0
-        && !isLoading.value
-      ) {
-        getData()
-      }
-    })
-  }
-})
-
 function onClickTab(tab: MomentTab) {
   // Prevent changing tab when loading, cuz it will cause a bug
   if (isLoading.value || tab.type === selectedMomentTab.value.type)
@@ -99,7 +89,7 @@ function onClickTab(tab: MomentTab) {
   selectedMomentTab.value = tab
 }
 
-async function initData() {
+function initData() {
   moments.length = 0
   momentUpdateBaseline.value = ''
   momentOffset.value = ''
@@ -111,105 +101,59 @@ async function initData() {
 }
 
 function getData() {
-  if (selectedMomentTab.value.type !== 'live')
-    getTopBarMoments()
-  else getTopBarLiveMoments()
+  if (isLoading.value || noMoreContent.value)
+    return
+  retryUpdates.value = false
+  if (selectedMomentTab.value.type === 'live')
+    return getTopBarLiveMoments()
+  return getTopBarMoments(false)
 }
 
 function checkIfHasNewMomentsThenUpdateMoments() {
-  if (selectedMomentTab.value.type === 'live')
+  if (selectedMomentTab.value.type === 'live' || isLoading.value || !moments.length)
     return
-
-  api.moment
-    .getTopBarMoments({
-      type: selectedMomentTab.value.type,
-      update_baseline: momentUpdateBaseline.value || undefined,
-    })
-    .then((res: TopBarMomentResult) => {
-      if (res.code === 0) {
-        const { has_more, items, update_baseline, update_num } = res.data
-
-        noMoreContent.value = !has_more
-        if (update_num === 0)
-          return
-
-        for (let i = update_num - 1; i >= 0; i--) {
-          moments.unshift({
-            type: selectedMomentTab.value.type,
-            title: items[i].title,
-            author: items[i].author.name,
-            authorFace: items[i].author.face,
-            authorJumpUrl: items[i].author.jump_url,
-            pubTime: items[i].pub_time,
-            cover: items[i].cover,
-            link: items[i].jump_url,
-            rid: items[i].rid,
-          })
-        }
-
-        newMomentsCount.value = update_num
-        momentUpdateBaseline.value = update_baseline
-        // newMomentsCount.value = update_num
-        // setLastOffsetID('video', offset)
-      }
-    })
-    .catch((error) => {
-      loadFailed.value = true
-      console.error(error)
-    })
-    .finally(() => (isLoading.value = false))
+  retryUpdates.value = true
+  return getTopBarMoments(true)
 }
 
-function getTopBarMoments() {
-  if (isLoading.value)
-    return
-  if (noMoreContent.value)
-    return
-
-  isLoading.value = true
-  loadFailed.value = false
-  api.moment
-    .getTopBarMoments({
-      type: selectedMomentTab.value.type,
+function getTopBarMoments(updates: boolean) {
+  const type = selectedMomentTab.value.type
+  return run(
+    () => api.moment.getTopBarMoments({
+      type,
       update_baseline: momentUpdateBaseline.value || undefined,
-      offset: momentOffset.value || undefined,
-    })
-    .then((res: TopBarMomentResult) => {
-      if (res.code === 0) {
-        const { has_more, items, offset, update_baseline, update_num } = res.data
-
-        noMoreContent.value = !has_more
-
-        newMomentsCount.value = update_num
-        momentUpdateBaseline.value = update_baseline
-        momentOffset.value = offset
-
-        // set this lastest offset id, which will clear the new moment's marker point
-        // after you watch these moments.
-
-        // setLastOffsetID('video', offset)
-
-        moments.push(
-          ...items.map(item => ({
-            type: selectedMomentTab.value.type,
-            title: item.title,
-            author: item.author.name,
-            authorFace: item.author.face,
-            authorJumpUrl: item.author.jump_url,
-            pubTime: item.pub_time,
-            cover: item.cover,
-            link: item.jump_url,
-            rid: item.rid,
-            chargeExclusive: selectedMomentTab.value.type === 'video' && isChargeExclusive(item),
-          })),
-        )
+      offset: updates ? undefined : momentOffset.value || undefined,
+    }),
+    (res: TopBarMomentResult) => {
+      if (res.code !== 0)
+        throw new Error(res.message)
+      const { has_more, items, offset, update_baseline, update_num } = res.data
+      const cards = (updates ? items.slice(0, update_num) : items).map(item => ({
+        type,
+        title: item.title,
+        author: item.author.name,
+        authorFace: item.author.face,
+        authorJumpUrl: item.author.jump_url,
+        pubTime: item.pub_time,
+        cover: item.cover,
+        link: item.jump_url,
+        rid: item.rid,
+        chargeExclusive: type === 'video' && isChargeExclusive(item),
+      }))
+      momentUpdateBaseline.value = update_baseline
+      if (updates) {
+        newMomentsCount.value = cards.length
+        moments.unshift(...cards)
       }
-    })
-    .catch((error) => {
-      loadFailed.value = true
-      console.error(error)
-    })
-    .finally(() => (isLoading.value = false))
+      else {
+        if (!moments.length)
+          newMomentsCount.value = update_num
+        noMoreContent.value = !has_more || !items.length || offset === momentOffset.value
+        momentOffset.value = offset
+        moments.push(...cards)
+      }
+    },
+  )
 }
 
 function isNewMoment(index: number) {
@@ -217,82 +161,50 @@ function isNewMoment(index: number) {
 }
 
 function getTopBarLiveMoments() {
-  if (isLoading.value)
-    return
-  if (noMoreContent.value)
-    return
-
-  isLoading.value = true
-  loadFailed.value = false
   const pageSize = 10
-  api.moment
-    .getTopBarLiveMoments({
-      page: livePage.value,
-      pagesize: pageSize,
-    })
-    .then((res: TopBarLiveMomentResult) => {
-      if (res.code === 0) {
-        const { list } = res.data
-
-        // if the length of this list is less then the pageSize, it means that it have no more contents
-        if (list.length < pageSize) {
-          noMoreContent.value = true
-        }
-
-        // if the length of this list is equal to the pageSize, this means that it may have the next page.
-        if (list.length === pageSize)
-          livePage.value++
-
-        moments.push(
-          ...list.map(item => ({
-            type: selectedMomentTab.value.type,
-            title: item.title,
-            author: item.uname,
-            authorFace: item.face,
-            cover: item.pic,
-            link: item.link,
-          })),
-        )
-      }
-    })
-    .catch((error) => {
-      loadFailed.value = true
-      console.error(error)
-    })
-    .finally(() => (isLoading.value = false))
+  return run(
+    () => api.moment.getTopBarLiveMoments({ page: livePage.value, pagesize: pageSize }),
+    (res: TopBarLiveMomentResult) => {
+      if (res.code !== 0)
+        throw new Error(res.message)
+      const { list } = res.data
+      noMoreContent.value = list.length < pageSize
+      livePage.value++
+      moments.push(...list.map(item => ({
+        type: 'live' as const,
+        title: item.title,
+        author: item.uname,
+        authorFace: item.face,
+        cover: item.pic,
+        link: item.link,
+      })))
+    },
+  )
 }
 
 function toggleWatchLater(aid: number) {
-  const isInWatchLater = addedWatchLaterList.includes(aid)
-
-  if (!isInWatchLater) {
-    api.watchlater
-      .saveToWatchLater({
-        aid,
-        csrf: getCSRF(),
-      })
-      .then((res) => {
-        if (res.code === 0)
-          addedWatchLaterList.push(aid)
-      })
-  }
-  else {
-    api.watchlater
-      .removeFromWatchLater({
-        aid,
-        csrf: getCSRF(),
-      })
-      .then((res) => {
-        if (res.code === 0) {
-          addedWatchLaterList.splice(addedWatchLaterList.indexOf(aid), 1)
-        }
-      })
-  }
+  const remove = addedWatchLaterList.has(aid)
+  void runAction(
+    csrf => api.watchlater[remove ? 'removeFromWatchLater' : 'saveToWatchLater']({ aid, csrf }),
+    () => {
+      if (remove)
+        addedWatchLaterList.delete(aid)
+      else
+        addedWatchLaterList.add(aid)
+    },
+    aid,
+  )
 }
 
 defineExpose({
   checkIfHasNewMomentsThenUpdateMoments,
 })
+
+const canLoadMore = usePopupPagination(
+  momentsWrap,
+  () => !isLoading.value && !loadFailed.value && !noMoreContent.value && moments.length > 0,
+  getData,
+)
 </script>
 
 <template>
@@ -345,7 +257,7 @@ defineExpose({
 
       <!-- empty -->
       <Empty
-        v-if="!isLoading && visibleMoments.length === 0"
+        v-if="!isLoading && !loadFailed && !canLoadMore && visibleMoments.length === 0"
         pos="absolute top-0 left-0"
         bg="$bew-content"
         z="0"
@@ -432,6 +344,7 @@ defineExpose({
               <img :src="`${moment.cover}@128w_72h_1c`" w="82px" h="46px" rounded="$bew-radius-half">
               <VideoListModeration v-if="moment.type === 'video' && moment.rid" :video-id="moment.rid" compact />
               <div
+                v-if="moment.type === 'video' && moment.rid"
                 opacity-0
                 group-hover:opacity-100
                 pos="absolute"
@@ -441,10 +354,10 @@ defineExpose({
                 p-1
                 z-1
                 color-white
-                @click.prevent="toggleWatchLater(moment.rid || 0)"
+                @click.prevent.stop="toggleWatchLater(moment.rid)"
               >
                 <Tooltip
-                  v-if="!addedWatchLaterList.includes(moment.rid || 0)"
+                  v-if="!addedWatchLaterList.has(moment.rid)"
                   :content="$t('common.save_to_watch_later')"
                   placement="bottom"
                   type="dark"
@@ -460,8 +373,11 @@ defineExpose({
         </ALink>
       </TransitionGroup>
 
+      <Button v-if="canLoadMore" @click="getData">
+        {{ $t('video_card.load_more') }}
+      </Button>
       <!-- loading -->
-      <Button v-if="loadFailed" @click="getData">
+      <Button v-if="loadFailed" @click="retryUpdates ? checkIfHasNewMomentsThenUpdateMoments() : getData()">
         {{ $t('common.retry') }}
       </Button>
       <Transition name="fade">

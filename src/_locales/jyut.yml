@@ -63,7 +63,6 @@ iframe_drawer:
   press_esc_again_to_close: 撳多次 Esc 關閉
 
 settings:
-  group_playback_page: 播放頁面
   block_related_videos: 隱藏相關推薦
   block_related_videos_desc: 隱藏播放頁同播放器入面嘅推薦內容，同時關閉自動連播。保留分 P、合集同選集。
   block_charge_exclusive: 封鎖充電專屬
@@ -98,6 +97,7 @@ settings:
   series_title_full: 完整標題
   clear_unused_wallpapers: 清理冇使用嘅桌布
   group_blocking: 屏蔽
+  hide_video_tags: 隱藏影片標籤列
   block_at_comments: '屏蔽含 {''@''} 嘅一級留言'
   block_at_comments_desc: '只檢查一級留言內文，含 {''@''} 時隱藏成條留言同回覆，唔單獨篩選回覆。'
   hide_video_comments: 關閉留言區
@@ -156,19 +156,12 @@ settings:
   enable_horizontal_scrolling_desc: 用咗之後，轆緊滑鼠就可以直接打橫掃水平捲軸列表。
 
   select_language: 介面語言
-  select_language_opt:
-    english: 英文
-    mandarin_cn: 官话 - 简体中文
-    mandarin_tw: 官話 - 繁體中文
-    jyut: 廣東話
-  customize_font: 自訂字型
-  customize_font_opt:
-    default: Bilibili 預設
-    recommend: 推介
-    custom: 自訂
-  customize_font_desc: |-
-    對於舊字形嘅用戶，我哋推介 <a class="link" href="https://github.com/GuiWonder/Shanggu" target="_blank">Shanggu Fonts (尚古字型)</a> 同 <a class="link" href="https://github.com/ayaka14732/FanWunHak" target="_blank">Fan Wun Hak (繁媛黑體)</a>。
-    呢啲字型仲可以將簡體中文轉做繁體/繁體中文。
+  local_font_unavailable: 瀏覽器載入唔到呢款字型。請確認字型名稱同安裝狀態。
+  font_chinese: 中文字型
+  font_latin: 拉丁文字型
+  font_numbers: 數字字型
+  font_preview: 字型預覽
+  font_preview_sample: 沿住海岸，望見遠方。城市嘅燈光慢慢亮起。
   override_danmaku_font: 覆蓋彈幕字型
   override_danmaku_font_desc: >
     設定彈幕字型做你嘅自訂字型覆蓋預設值。影片播放器之後唔得改彈幕字型。

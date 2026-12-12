@@ -3,17 +3,19 @@ import Empty from '~/components/Empty.vue'
 import Loading from '~/components/Loading.vue'
 import Progress from '~/components/Progress.vue'
 import { useAsyncTask } from '~/composables/useAsyncTask'
+import { useListAction } from '~/composables/useListAction'
 import { filterBlockedUploaders } from '~/logic/blockedUploaders'
 import { shouldHideChargeExclusive } from '~/logic/chargeExclusive'
 import type { List as VideoItem, WatchLaterResult } from '~/models/video/watchLater'
 import api from '~/utils/api'
 import { calcCurrentTime } from '~/utils/dataFormatter'
-import { getCSRF, removeHttpFromUrl } from '~/utils/main'
+import { removeHttpFromUrl } from '~/utils/main'
 
 const watchLaterList = reactive<VideoItem[]>([])
 const visibleWatchLaterList = computed(() => filterBlockedUploaders(watchLaterList, item => item.owner?.mid)
   .filter(item => !shouldHideChargeExclusive(item)))
 const { isLoading, loadFailed, run } = useAsyncTask()
+const { run: runAction } = useListAction()
 const viewAllUrl = computed((): string => {
   return 'https://www.bilibili.com/watchlater/list'
 })
@@ -49,18 +51,15 @@ function getAllWatchLaterList() {
 }
 
 function deleteWatchLaterItem(aid: number) {
-  api.watchlater
-    .removeFromWatchLater({
-      aid,
-      csrf: getCSRF(),
-    })
-    .then((res) => {
-      if (res.code === 0) {
-        const index = watchLaterList.findIndex(item => item.aid === aid)
-        if (index !== -1)
-          watchLaterList.splice(index, 1)
-      }
-    })
+  void runAction(
+    csrf => api.watchlater.removeFromWatchLater({ aid, csrf }),
+    () => {
+      const index = watchLaterList.findIndex(item => item.aid === aid)
+      if (index !== -1)
+        watchLaterList.splice(index, 1)
+    },
+    aid,
+  )
 }
 </script>
 

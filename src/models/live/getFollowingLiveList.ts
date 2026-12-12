@@ -7,7 +7,7 @@ export interface FollowingLiveResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   title: string
   pageSize: number
   totalPage: number

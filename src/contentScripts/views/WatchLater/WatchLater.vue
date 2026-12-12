@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import VirtualFeed from '~/components/VirtualFeed.vue'
 import { useBewlyApp } from '~/composables/useAppProvider'
-import { useNotification } from '~/composables/useNotification'
+import { useListAction } from '~/composables/useListAction'
 import { provideVideoCardState } from '~/composables/useVideoCardState'
 import { settings } from '~/logic'
 import { filterBlockedUploaders } from '~/logic/blockedUploaders'
@@ -17,13 +17,12 @@ import { calcCurrentTime } from '~/utils/dataFormatter'
 import { getCSRF, openLinkToNewTab, removeHttpFromUrl } from '~/utils/main'
 
 const { t } = useI18n()
-const notify = useNotification()
 const { openIframeDrawer } = useBewlyApp()
 const { setActivatedCover } = useMainStore()
 
 const isLoading = ref(false)
 const loadFailed = ref(false)
-const isUpdating = ref(false)
+const { run: runAction, isUpdating } = useListAction()
 // This endpoint returns the complete server list. Keep one shallow array; virtualize its DOM.
 const allWatchLaterList = shallowRef<VideoItem[]>([])
 const visibleWatchLaterList = computed(() => filterBlockedUploaders(allWatchLaterList.value, item => item.owner?.mid)
@@ -72,42 +71,27 @@ async function initData() {
   }
 }
 
-async function runWatchLaterAction(action: () => Promise<{ code: number, message?: string }>, aid?: number) {
-  if (isUpdating.value || !getCSRF())
-    return
-  isUpdating.value = true
-  try {
-    const res = await action()
-    if (res.code !== 0)
-      throw new Error(res.message)
-    if (!alive)
-      return
+function runWatchLaterAction(request: (csrf: string) => Promise<{ code: number, message?: string }>, aid?: number) {
+  return runAction(request, async () => {
     if (aid !== undefined)
       allWatchLaterList.value = allWatchLaterList.value.filter(item => item.aid !== aid)
     if (aid === undefined || isLoading.value)
       await initData()
-  }
-  catch {
-    if (alive)
-      notify.error(t('common.operation_failed'), { detail: t('watch_later.title') })
-  }
-  finally {
-    isUpdating.value = false
-  }
+  }, 'list', t('watch_later.title'))
 }
 
 function deleteWatchLaterItem(aid: number) {
-  void runWatchLaterAction(() => api.watchlater.removeFromWatchLater({ aid, csrf: getCSRF() }), aid)
+  void runWatchLaterAction(csrf => api.watchlater.removeFromWatchLater({ aid, csrf }), aid)
 }
 
 function handleClearAllWatchLater() {
   if (!isUpdating.value && confirm(t('watch_later.clear_all_confirm')))
-    void runWatchLaterAction(() => api.watchlater.clearAllWatchLater({ csrf: getCSRF() }))
+    void runWatchLaterAction(csrf => api.watchlater.clearAllWatchLater({ csrf }))
 }
 
 function handleRemoveWatchedVideos() {
   if (!isUpdating.value && confirm(t('watch_later.remove_watched_videos_confirm')))
-    void runWatchLaterAction(() => api.watchlater.removeFromWatchLater({ viewed: true, csrf: getCSRF() }))
+    void runWatchLaterAction(csrf => api.watchlater.removeFromWatchLater({ viewed: true, csrf }))
 }
 
 function handlePlayAll() {

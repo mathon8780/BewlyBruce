@@ -3,10 +3,14 @@ import browser from 'webextension-polyfill'
 import type { API_COLLECTION } from '~/background/messageListeners/api'
 import type { WatchListResult } from '~/models/anime/watchList'
 import type { HistoryResult } from '~/models/history/history'
+import type { AppForYouResult } from '~/models/video/appForYou'
+import type { forYouResult } from '~/models/video/forYou'
 import type { VideoInfo } from '~/models/video/videoInfo'
 import type { VideoPreviewResult } from '~/models/video/videoPreview'
 
 interface Responses {
+  getRecommendVideos: forYouResult
+  getAppRecommendVideos: AppForYouResult
   getAnimeWatchList: WatchListResult
   getHistoryList: HistoryResult
   getVideoInfo: VideoInfo

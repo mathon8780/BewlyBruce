@@ -8,7 +8,6 @@ import { wallpaperMigrationFields, wallpaperSettingsSerializer } from './wallpap
 export type { Settings } from './settings'
 export { originalSettings } from './settings'
 
-export const storageDemo = useStorageLocal('webext-demo', 'Storage Demo')
 export const accessKey = useStorageLocal('accessKey', '')
 
 export const settings = useStorageLocal('settings', ref<Settings>(structuredClone(originalSettings)), {
@@ -33,21 +32,10 @@ export const gridLayout = useStorageLocal(
   { mergeDefaults: true, debounce: 200 },
 )
 
-export const sidePanel = useStorageLocal(
-  'sidePanel',
-  ref<{
-    home: boolean
-  }>({
-    home: true,
-  }),
-  { mergeDefaults: true, debounce: 200 },
-)
-
 // Readiness includes legacy image migration, layout defaults and auth hydration.
 export const settingsReady: Promise<void> = Promise.all([
   settings.ready,
   gridLayout.ready,
-  sidePanel.ready,
   accessKey.ready,
   blockedUploadersReady,
 ]).then(() => {})

@@ -7,13 +7,13 @@ export interface AppForYouResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   items: Item[]
   config: Config
   interest_choose: null
 }
 
-export interface Config {
+interface Config {
   column: number
   autoplay_card: number
   feed_clean_abtest: number
@@ -35,7 +35,7 @@ export interface Config {
   story_mode_v2_guide_exp: number
 }
 
-export interface ToastClass {
+interface ToastClass {
 }
 
 export interface Item {
@@ -74,7 +74,7 @@ export interface Item {
   bottom_rcmd_reason_style?: RcmdReasonStyle
 }
 
-export interface AdInfo {
+interface AdInfo {
   creative_id: number
   creative_type: number
   card_type: number
@@ -93,7 +93,7 @@ export interface AdInfo {
   creative_style: number
 }
 
-export interface CreativeContent {
+interface CreativeContent {
   title: string
   description: string
   image_url: string
@@ -102,7 +102,7 @@ export interface CreativeContent {
   click_url: string
 }
 
-export interface Extra {
+interface Extra {
   abtest: string
   act_img: string
   ad_content_type: number
@@ -148,7 +148,7 @@ export interface Extra {
   use_ad_web_v2: boolean
 }
 
-export interface Card {
+interface Card {
   ad_tag: string
   ad_tag_style: AdTagStyle
   adver: Adver
@@ -208,7 +208,7 @@ export interface Card {
   yellow_cart_pannel_version: number
 }
 
-export interface AdTagStyle {
+interface AdTagStyle {
   bg_border_color: string
   bg_color: string
   bg_color_night: string
@@ -223,7 +223,7 @@ export interface AdTagStyle {
   type: number
 }
 
-export interface Adver {
+interface Adver {
   adver_desc: string
   adver_id: number
   adver_logo: string
@@ -232,7 +232,7 @@ export interface Adver {
   adver_type: number
 }
 
-export interface Cover {
+interface Cover {
   gif_tag_show: boolean
   gif_url: string
   image_height: number
@@ -241,7 +241,7 @@ export interface Cover {
   url: string
 }
 
-export interface FeedbackPanel {
+interface FeedbackPanel {
   close_rec_tips: string
   feedback_panel_detail: FeedbackPanelDetail[]
   open_rec_tips: string
@@ -249,7 +249,7 @@ export interface FeedbackPanel {
   toast: string
 }
 
-export interface FeedbackPanelDetail {
+interface FeedbackPanelDetail {
   icon_url: string
   jump_type: number
   jump_url: string
@@ -259,12 +259,12 @@ export interface FeedbackPanelDetail {
   text: string
 }
 
-export interface SecondaryPanel {
+interface SecondaryPanel {
   reason_id: number
   text: string
 }
 
-export interface QualityInfo {
+interface QualityInfo {
   bg_color: string
   bg_color_night: string
   bg_style: number
@@ -278,11 +278,11 @@ export interface QualityInfo {
   user_faces: string[]
 }
 
-export enum TrackID {
+enum TrackID {
   All49RouterPegasus13486736F5B8C7B6W6Blj1701596425847856 = 'all_49.router-pegasus-1348673-6f5b8c7b6-w6blj.1701596425847.856',
 }
 
-export interface Args {
+interface Args {
   up_id?: number
   up_name?: string
   rid?: number
@@ -290,7 +290,7 @@ export interface Args {
   aid?: number
 }
 
-export interface Avatar {
+interface Avatar {
   cover: string
   uri: string
   event: AvatarEvent
@@ -299,15 +299,15 @@ export interface Avatar {
   text?: string
 }
 
-export enum AvatarEvent {
+enum AvatarEvent {
   UpClick = 'up_click',
 }
 
-export enum AvatarEventV2 {
+enum AvatarEventV2 {
   UpClick = 'up-click',
 }
 
-export interface BannerItem {
+interface BannerItem {
   id: number
   title: string
   image: string
@@ -323,7 +323,7 @@ export interface BannerItem {
   cm_mark: number
 }
 
-export interface RcmdReasonStyle {
+interface RcmdReasonStyle {
   text: string
   text_color: string
   bg_color: string
@@ -334,25 +334,25 @@ export interface RcmdReasonStyle {
   bg_style: number
 }
 
-export enum CardGoto {
+enum CardGoto {
   AV = 'av',
   AdWebS = 'ad_web_s',
   Banner = 'banner',
   Bangumi = 'bangumi',
 }
 
-export enum CardType {
+enum CardType {
   BannerIpadV8 = 'banner_ipad_v8',
   CMV1 = 'cm_v1',
   LargeCoverV1 = 'large_cover_v1',
 }
 
-export interface Mask {
+interface Mask {
   avatar: Avatar
   button: Button
 }
 
-export interface Button {
+interface Button {
   text: Text
   param: string
   event: ButtonEvent
@@ -361,38 +361,38 @@ export interface Button {
   selected?: number
 }
 
-export enum ButtonEvent {
+enum ButtonEvent {
   UpFollow = 'up_follow',
 }
 
-export enum ButtonEventV2 {
+enum ButtonEventV2 {
   UpFollow = 'up-follow',
 }
 
-export enum Text {
+enum Text {
   关注 = '+ 关注',
 }
 
-export interface PlayerArgs {
+interface PlayerArgs {
   aid: number
   cid: number
   type: CardGoto
   duration: number
 }
 
-export interface ThreePoint {
+interface ThreePoint {
   dislike_reasons: DislikeReason[]
   feedbacks?: DislikeReason[]
   watch_later?: number
 }
 
-export interface DislikeReason {
+interface DislikeReason {
   id: number
   name: string
   toast: ToastEnum
 }
 
-export enum ToastEnum {
+enum ToastEnum {
   将优化首页此类内容 = '将优化首页此类内容',
   将减少相似内容推荐 = '将减少相似内容推荐',
 }
@@ -406,12 +406,12 @@ export interface ThreePointV2 {
   id?: number
 }
 
-export enum Subtitle {
+enum Subtitle {
   选择后将优化首页此类内容 = '(选择后将优化首页此类内容)',
   选择后将减少相似内容推荐 = '(选择后将减少相似内容推荐)',
 }
 
-export enum Title {
+enum Title {
   不感兴趣 = '不感兴趣',
   反馈 = '反馈',
   我不想看 = '我不想看',

@@ -7,7 +7,7 @@ export interface TopBarMomentResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   has_more: boolean
   items: Item[]
   offset: string
@@ -15,7 +15,7 @@ export interface Data {
   update_num: number
 }
 
-export interface Item {
+interface Item {
   author: Author
   cover: string
   id_str: string
@@ -27,7 +27,7 @@ export interface Item {
   visible: boolean
 }
 
-export interface Author {
+interface Author {
   face: string
   jump_url: string
   mid: number
@@ -36,14 +36,14 @@ export interface Author {
   vip: Vip
 }
 
-export interface Official {
+interface Official {
   desc: string
   role: number
   title: string
   type: number
 }
 
-export interface Vip {
+interface Vip {
   avatar_icon: AvatarIcon
   avatar_subscript: number
   avatar_subscript_url: string
@@ -60,17 +60,17 @@ export interface Vip {
   vip_pay_type: number
 }
 
-export interface AvatarIcon {
+interface AvatarIcon {
   icon_resource: IconResource
   icon_type?: number
 }
 
-export interface IconResource {
+interface IconResource {
   type?: number
   url?: string
 }
 
-export interface Label {
+interface Label {
   bg_color: Color
   bg_style: number
   border_color: string
@@ -85,24 +85,24 @@ export interface Label {
   use_img_label: boolean
 }
 
-export enum Color {
+enum Color {
   Empty = '',
   Fb7299 = '#FB7299',
 }
 
-export enum LabelTheme {
+enum LabelTheme {
   AnnualVip = 'annual_vip',
   Empty = '',
   Vip = 'vip',
 }
 
-export enum Text {
+enum Text {
   Empty = '',
   大会员 = '大会员',
   年度大会员 = '年度大会员',
 }
 
-export enum TextColor {
+enum TextColor {
   Empty = '',
   Ffffff = '#FFFFFF',
 }

@@ -14,7 +14,7 @@ export const TVAppKey = {
 }
 
 // https://github.com/magicdawn/bilibili-app-recommend/blob/e91722cc076fe65b98116fb0248236851ae6e1dc/src/utility/access-key/tv-qrcode/api.ts#L8
-export function tvSignSearchParams(params: Record<string, any>) {
+function tvSignSearchParams(params: Record<string, any>) {
   const sign = appSign(params, TVAppKey.appkey, TVAppKey.appsec)
   return new URLSearchParams({
     ...params,

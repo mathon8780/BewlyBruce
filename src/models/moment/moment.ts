@@ -7,7 +7,7 @@ export interface MomentResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   has_more: boolean
   items: DataItem[]
   offset: string
@@ -23,21 +23,21 @@ export interface DataItem {
   visible: boolean
 }
 
-export interface Basic {
+interface Basic {
   comment_id_str: string
   comment_type: number
   like_icon: LikeIcon
   rid_str: string
 }
 
-export interface LikeIcon {
+interface LikeIcon {
   action_url: string
   end_url: string
   id: number
   start_url: string
 }
 
-export interface Modules {
+interface Modules {
   module_author: ModuleAuthor
   module_dynamic: ModuleDynamic
   module_more: ModuleMore
@@ -45,7 +45,7 @@ export interface Modules {
   module_interaction?: ModuleInteraction
 }
 
-export interface ModuleAuthor {
+interface ModuleAuthor {
   avatar?: Avatar
   face: string
   face_nft: boolean
@@ -65,146 +65,146 @@ export interface ModuleAuthor {
   decorate?: Decorate
 }
 
-export interface Avatar {
+interface Avatar {
   container_size: ContainerSize
   fallback_layers: FallbackLayers
   mid: string
   layers?: AvatarLayer[]
 }
 
-export interface ContainerSize {
+interface ContainerSize {
   height: number
   width: number
 }
 
-export interface FallbackLayers {
+interface FallbackLayers {
   is_critical_group: boolean
   layers: FallbackLayersLayer[]
 }
 
-export interface FallbackLayersLayer {
+interface FallbackLayersLayer {
   general_spec: GeneralSpec
   layer_config: LayerConfig
   resource: PurpleResource
   visible: boolean
 }
 
-export interface GeneralSpec {
+interface GeneralSpec {
   pos_spec: PosSpec
   render_spec: RenderSpec
   size_spec: ContainerSize
 }
 
-export interface PosSpec {
+interface PosSpec {
   axis_x: number
   axis_y: number
   coordinate_pos: number
 }
 
-export interface RenderSpec {
+interface RenderSpec {
   opacity: number
 }
 
-export interface LayerConfig {
+interface LayerConfig {
   is_critical?: boolean
   tags: Tags
 }
 
-export interface Tags {
+interface Tags {
   AVATAR_LAYER?: Layer
   GENERAL_CFG?: GeneralCFG
   ICON_LAYER?: Layer
   PENDENT_LAYER?: Layer
 }
 
-export interface Layer {
+interface Layer {
 }
 
-export interface GeneralCFG {
+interface GeneralCFG {
   config_type: number
   general_config: GeneralConfig
 }
 
-export interface GeneralConfig {
+interface GeneralConfig {
   web_css_style: WebCSSStyle
 }
 
-export interface WebCSSStyle {
+interface WebCSSStyle {
   borderRadius: BorderRadius
   'background-color'?: BackgroundColor
   border?: Border
   boxSizing?: BoxSizing
 }
 
-export enum BackgroundColor {
+enum BackgroundColor {
   RGB255255255 = 'rgb(255,255,255)',
 }
 
-export enum Border {
+enum Border {
   The2PxSolidRGBA2552552551 = '2px solid rgba(255,255,255,1)',
 }
 
-export enum BorderRadius {
+enum BorderRadius {
   The50 = '50%',
 }
 
-export enum BoxSizing {
+enum BoxSizing {
   BorderBox = 'border-box',
 }
 
-export interface PurpleResource {
+interface PurpleResource {
   res_image: ResImage
   res_type: number
 }
 
-export interface ResImage {
+interface ResImage {
   image_src: ImageSrc
 }
 
-export interface ImageSrc {
+interface ImageSrc {
   placeholder?: number
   remote?: Remote
   src_type: number
   local?: number
 }
 
-export interface Remote {
+interface Remote {
   bfs_style: BFSStyle
   url: string
 }
 
-export enum BFSStyle {
+enum BFSStyle {
   WidgetLayerAvatar = 'widget-layer-avatar',
 }
 
-export interface AvatarLayer {
+interface AvatarLayer {
   is_critical_group?: boolean
   layers: LayerLayer[]
 }
 
-export interface LayerLayer {
+interface LayerLayer {
   general_spec: GeneralSpec
   layer_config: LayerConfig
   resource: FluffyResource
   visible: boolean
 }
 
-export interface FluffyResource {
+interface FluffyResource {
   res_image?: ResImage
   res_type: number
   res_animation?: ResAnimation
 }
 
-export interface ResAnimation {
+interface ResAnimation {
   webp_src: WebpSrc
 }
 
-export interface WebpSrc {
+interface WebpSrc {
   remote: Remote
   src_type: number
 }
 
-export interface Decorate {
+interface Decorate {
   card_url: string
   fan: Fan
   id: number
@@ -213,24 +213,24 @@ export interface Decorate {
   type: number
 }
 
-export interface Fan {
+interface Fan {
   color: string
   is_fan: boolean
   num_str: string
   number: number
 }
 
-export enum ModuleAuthorLabel {
+enum ModuleAuthorLabel {
   Empty = '',
   番剧 = '番剧',
 }
 
-export interface OfficialVerify {
+interface OfficialVerify {
   desc: string
   type: number
 }
 
-export interface Pendant {
+interface Pendant {
   expire: number
   image: string
   image_enhance: string
@@ -240,22 +240,22 @@ export interface Pendant {
   pid: number
 }
 
-export enum Name {
+enum Name {
   Empty = '',
   EveOneCat2 = 'EveOneCat2',
 }
 
-export enum PubAction {
+enum PubAction {
   投稿了视频 = '投稿了视频',
   更新了 = '更新了',
 }
 
-export enum ModuleAuthorType {
+enum ModuleAuthorType {
   AuthorTypeNormal = 'AUTHOR_TYPE_NORMAL',
   AuthorTypePgc = 'AUTHOR_TYPE_PGC',
 }
 
-export interface Vip {
+interface Vip {
   avatar_subscript: number
   avatar_subscript_url: string
   due_date: number
@@ -266,7 +266,7 @@ export interface Vip {
   type: number
 }
 
-export interface LabelClass {
+interface LabelClass {
   bg_color: Color
   bg_style: number
   border_color: string
@@ -281,53 +281,53 @@ export interface LabelClass {
   use_img_label: boolean
 }
 
-export enum Color {
+enum Color {
   Empty = '',
   Fb7299 = '#FB7299',
 }
 
-export enum LabelTheme {
+enum LabelTheme {
   AnnualVip = 'annual_vip',
   Empty = '',
   TenAnnualVip = 'ten_annual_vip',
 }
 
-export enum LabelText {
+enum LabelText {
   Empty = '',
   十年大会员 = '十年大会员',
   年度大会员 = '年度大会员',
 }
 
-export enum TextColorEnum {
+enum TextColorEnum {
   Empty = '',
   Ffffff = '#FFFFFF',
 }
 
-export interface ModuleDynamic {
+interface ModuleDynamic {
   additional: null
   desc: ModuleDynamicDesc | null
   major: Major
   topic: Topic | null
 }
 
-export interface ModuleDynamicDesc {
+interface ModuleDynamicDesc {
   rich_text_nodes: PurpleRichTextNode[]
   text: string
 }
 
-export interface PurpleRichTextNode {
+interface PurpleRichTextNode {
   orig_text: string
   text: string
   type: string
 }
 
-export interface Major {
+interface Major {
   archive?: Archive
   type: MajorType
   pgc?: Pgc
 }
 
-export interface Archive {
+interface Archive {
   aid: string
   badge: Badge
   bvid: string
@@ -341,24 +341,24 @@ export interface Archive {
   type: number
 }
 
-export interface Badge {
+interface Badge {
   bg_color: Color
   color: TextColorEnum
   icon_url?: null
   text: BadgeText
 }
 
-export enum BadgeText {
+enum BadgeText {
   投稿视频 = '投稿视频',
   番剧 = '番剧',
 }
 
-export interface Stat {
+interface Stat {
   danmaku: string
   play: string
 }
 
-export interface Pgc {
+interface Pgc {
   badge: Badge
   cover: string
   epid: number
@@ -370,32 +370,32 @@ export interface Pgc {
   type: number
 }
 
-export enum MajorType {
+enum MajorType {
   MajorTypeArchive = 'MAJOR_TYPE_ARCHIVE',
   MajorTypePgc = 'MAJOR_TYPE_PGC',
 }
 
-export interface Topic {
+interface Topic {
   id: number
   jump_url: string
   name: string
 }
 
-export interface ModuleInteraction {
+interface ModuleInteraction {
   items: ModuleInteractionItem[]
 }
 
-export interface ModuleInteractionItem {
+interface ModuleInteractionItem {
   desc: ItemDesc
   type: number
 }
 
-export interface ItemDesc {
+interface ItemDesc {
   rich_text_nodes: FluffyRichTextNode[]
   text: string
 }
 
-export interface FluffyRichTextNode {
+interface FluffyRichTextNode {
   orig_text: string
   rid?: string
   text: string
@@ -403,50 +403,50 @@ export interface FluffyRichTextNode {
   emoji?: Emoji
 }
 
-export interface Emoji {
+interface Emoji {
   icon_url: string
   size: number
   text: string
   type: number
 }
 
-export interface ModuleMore {
+interface ModuleMore {
   three_point_items: ThreePointItem[]
 }
 
-export interface ThreePointItem {
+interface ThreePointItem {
   label: ThreePointItemLabel
   type: ThreePointItemType
 }
 
-export enum ThreePointItemLabel {
+enum ThreePointItemLabel {
   举报 = '举报',
   取消关注 = '取消关注',
 }
 
-export enum ThreePointItemType {
+enum ThreePointItemType {
   ThreePointFollowing = 'THREE_POINT_FOLLOWING',
   ThreePointReport = 'THREE_POINT_REPORT',
 }
 
-export interface ModuleStat {
+interface ModuleStat {
   comment: Comment
   forward: Comment
   like: Like
 }
 
-export interface Comment {
+interface Comment {
   count: number
   forbidden: boolean
 }
 
-export interface Like {
+interface Like {
   count: number
   forbidden: boolean
   status: boolean
 }
 
-export enum ItemType {
+enum ItemType {
   DynamicTypeAV = 'DYNAMIC_TYPE_AV',
   DynamicTypePgcUnion = 'DYNAMIC_TYPE_PGC_UNION',
 }

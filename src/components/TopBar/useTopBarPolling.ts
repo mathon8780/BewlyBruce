@@ -1,37 +1,30 @@
 import { onMounted, onScopeDispose } from 'vue'
 
-import { updateInterval } from './notify'
+import { getUserID } from '~/utils/main'
 
-/** Own the polling lifetime before awaiting initialization, including hidden tabs. */
-export function useTopBarPolling(initialize: () => Promise<void>, refresh: () => Promise<unknown>, interval = () => updateInterval) {
+export function useTopBarPolling(refresh: () => Promise<void>, interval: () => number) {
   let disposed = false
-  let initialized = false
   let refreshing = false
-  let lastRefresh = document.hidden ? Number.NEGATIVE_INFINITY : Date.now()
+  let lastRefresh = Number.NEGATIVE_INFINITY
+  let account = ''
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const isAlive = () => !disposed
   const isActive = () => isAlive() && !document.hidden
 
-  function clearTimer() {
-    clearTimeout(timer)
-    timer = undefined
-  }
-
   function schedule() {
-    clearTimer()
-    // A result discarded while hidden needs a fresh request when the tab returns.
-    if (document.hidden && (!initialized || refreshing))
-      lastRefresh = Number.NEGATIVE_INFINITY
-    if (!initialized || !isActive() || refreshing)
+    clearTimeout(timer)
+    if (!isActive() || refreshing)
       return
-    timer = setTimeout(update, Math.max(0, interval() - (Date.now() - lastRefresh)))
+    const delay = account === getUserID() ? interval() - (Date.now() - lastRefresh) : 0
+    timer = setTimeout(update, Math.max(0, delay))
   }
 
   async function update() {
     if (!isActive() || refreshing)
       return
     refreshing = true
+    account = getUserID()
     lastRefresh = Date.now()
     try {
       await refresh()
@@ -41,22 +34,20 @@ export function useTopBarPolling(initialize: () => Promise<void>, refresh: () =>
     }
     finally {
       refreshing = false
+      if (document.hidden)
+        lastRefresh = Number.NEGATIVE_INFINITY
       schedule()
     }
   }
 
-  onMounted(async () => {
+  onMounted(() => {
     document.addEventListener('visibilitychange', schedule)
-    await initialize()
-    if (disposed)
-      return
-    initialized = true
-    schedule()
+    void update()
   })
 
   onScopeDispose(() => {
     disposed = true
-    clearTimer()
+    clearTimeout(timer)
     document.removeEventListener('visibilitychange', schedule)
   })
 

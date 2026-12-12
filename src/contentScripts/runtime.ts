@@ -62,7 +62,7 @@ export async function start() {
   const disposeWebFullscreen = isVideoOrBangumiPage() ? stabilizeWebFullscreen() : undefined
   const playbackFocus = startPlaybackFocus(settings.value)
   const stopPlaybackWatch = watch(
-    () => [settings.value.blockRelatedVideos, settings.value.blockAdsAndPromotions],
+    () => [settings.value.hideVideoTags, settings.value.blockRelatedVideos, settings.value.blockAdsAndPromotions],
     () => playbackFocus.update(settings.value),
   )
   const stopCommentWatch = watch(
@@ -119,22 +119,8 @@ export async function start() {
     }
   `)
 
-    // Add opacity transition effect for page loaded
-    injectCSS(`
-    body {
-      transition: opacity 0.5s;
-    }
-  `)
+    window.addEventListener(BEWLY_MOUNTED, () => beforeLoadedStyleEl?.remove(), { once: true })
   }
-
-  window.addEventListener(
-    BEWLY_MOUNTED,
-    () => {
-      if (beforeLoadedStyleEl)
-        beforeLoadedStyleEl.remove()
-    },
-    { once: true },
-  )
 
   // Set the original Bilibili top bar to `display: none` to prevent it from showing before the load
   // see: https://github.com/BewlyBewly/BewlyBewly/issues/967

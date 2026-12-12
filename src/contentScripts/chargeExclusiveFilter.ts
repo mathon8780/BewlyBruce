@@ -25,7 +25,7 @@ const badgeSelector = [
 ].join(', ')
 const hiddenAttribute = 'data-bewly-hide-charge-exclusive'
 
-export function isChargeFilterPage(url: URL) {
+function isChargeFilterPage(url: URL) {
   if (url.hostname === 'space.bilibili.com')
     return !/^\/\d+\/favlist(?:\/|$)/.test(url.pathname)
   if (url.hostname === 'search.bilibili.com' || url.hostname === 't.bilibili.com')

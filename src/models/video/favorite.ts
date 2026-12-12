@@ -5,7 +5,7 @@ export interface FavoritesResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   info: Info
   medias: Media[]
   has_more: boolean
@@ -32,14 +32,14 @@ export interface Info {
   media_count: number
 }
 
-export interface InfoCntInfo {
+interface InfoCntInfo {
   collect: number
   play: number
   thumb_up: number
   share: number
 }
 
-export interface InfoUpper {
+interface InfoUpper {
   mid: number
   name: string
   face: string
@@ -70,7 +70,7 @@ export interface Media {
   ugc: Ugc
 }
 
-export interface MediaCntInfo {
+interface MediaCntInfo {
   collect: number
   play: number
   danmaku: number
@@ -80,11 +80,11 @@ export interface MediaCntInfo {
   view_text_1: string
 }
 
-export interface Ugc {
+interface Ugc {
   first_cid: number
 }
 
-export interface MediaUpper {
+interface MediaUpper {
   mid: number
   name: string
   face: string

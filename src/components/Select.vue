@@ -2,6 +2,7 @@
 import { onClickOutside } from '@vueuse/core'
 
 const props = defineProps<{
+  ariaLabel?: string
   options: OptionType[]
   modelValue: any
 }>()
@@ -16,6 +17,13 @@ interface OptionType {
 const label = computed(() => props.options.find(item => item.value === props.modelValue)?.label || '')
 const showOptions = ref(false)
 const root = ref<HTMLElement>()
+const list = ref<HTMLElement>()
+watch(showOptions, (open) => {
+  const menu = list.value
+  const selected = menu?.querySelector<HTMLElement>('[aria-selected="true"]')
+  if (open && menu && selected)
+    menu.scrollTop = selected.offsetTop - (menu.clientHeight - selected.offsetHeight) / 2
+}, { flush: 'post' })
 onClickOutside(root, () => {
   showOptions.value = false
 })
@@ -37,6 +45,7 @@ function moveOption(direction: number) {
     <button
       type="button"
       role="combobox"
+      :aria-label="ariaLabel"
       :aria-expanded="showOptions"
       p="x-4 y-2"
       bg="$bew-fill-1"
@@ -70,6 +79,8 @@ function moveOption(direction: number) {
     <Transition name="dropdown">
       <div
         v-if="showOptions"
+        ref="list"
+        role="listbox"
         style="backdrop-filter: var(--bew-filter-glass-1)"
         pos="absolute"
         bg="$bew-elevated"
@@ -88,6 +99,8 @@ function moveOption(direction: number) {
         <div
           v-for="option in options"
           :key="option.value"
+          role="option"
+          :aria-selected="option.value === modelValue"
           p="x-2 y-2"
           rounded="$bew-radius"
           w="full"

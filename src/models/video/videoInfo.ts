@@ -7,7 +7,7 @@ export interface VideoInfo {
   data: Data
 }
 
-export interface Data {
+interface Data {
   bvid: string
   aid: number
   videos: number
@@ -50,42 +50,42 @@ export interface Data {
   disable_show_up_info: boolean
 }
 
-export interface ArgueInfo {
+interface ArgueInfo {
   argue_msg: string
   argue_type: number
   argue_link: string
 }
 
-export interface DescV2 {
+interface DescV2 {
   raw_text: string
   type: number
   biz_id: number
 }
 
-export interface Dimension {
+interface Dimension {
   width: number
   height: number
   rotate: number
 }
 
-export interface HonorReply {
+interface HonorReply {
   honor: Honor[]
 }
 
-export interface Honor {
+interface Honor {
   aid: number
   type: number
   desc: string
   weekly_recommend_num: number
 }
 
-export interface Owner {
+interface Owner {
   mid: number
   name: string
   face: string
 }
 
-export interface Page {
+interface Page {
   cid: number
   page: number
   from: string
@@ -96,7 +96,7 @@ export interface Page {
   dimension: Dimension
 }
 
-export interface Staff {
+interface Staff {
   mid: number
   title: string
   name: string
@@ -107,14 +107,14 @@ export interface Staff {
   label_style: number
 }
 
-export interface Official {
+interface Official {
   role: number
   title: string
   desc: string
   type: number
 }
 
-export interface Vip {
+interface Vip {
   type: number
   status: number
   due_date: number
@@ -130,7 +130,7 @@ export interface Vip {
   tv_due_date: number
 }
 
-export interface Label {
+interface Label {
   path: string
   text: string
   label_theme: string
@@ -145,7 +145,7 @@ export interface Label {
   img_label_uri_hant_static: string
 }
 
-export interface Stat {
+interface Stat {
   aid: number
   view: number
   danmaku: number
@@ -161,12 +161,12 @@ export interface Stat {
   vt: number
 }
 
-export interface Subtitle {
+interface Subtitle {
   allow_submit: boolean
   list: List[]
 }
 
-export interface List {
+interface List {
   id: number
   lan: string
   lan_doc: string
@@ -179,7 +179,7 @@ export interface List {
   author: Author
 }
 
-export interface Author {
+interface Author {
   mid: number
   name: string
   sex: string
@@ -193,6 +193,6 @@ export interface Author {
   is_senior_member: number
 }
 
-export interface UserGarb {
+interface UserGarb {
   url_image_ani_cut: string
 }

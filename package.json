@@ -20,7 +20,7 @@
     "build": "cross-env NODE_ENV=production run-s clear build:prepare build:js build:bg",
     "build-firefox": "cross-env NODE_ENV=production FIREFOX=true run-s clear-firefox build:prepare build:js build:bg",
     "build:prepare": "esno scripts/prepare.ts",
-    "build:web": "vite build",
+    "release": "release-it",
     "build:js": "vite build --config vite.config.content.ts",
     "build:bg": "tsup",
     "pack": "run-s pack:zip pack:zip-firefox pack:xpi",

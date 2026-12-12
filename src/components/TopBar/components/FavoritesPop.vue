@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
 import type { Ref } from 'vue'
 
 import Empty from '~/components/Empty.vue'
@@ -11,6 +10,7 @@ import { calcCurrentTime } from '~/utils/dataFormatter'
 import { getUserID, removeHttpFromUrl, scrollToTop } from '~/utils/main'
 
 import type { FavoriteCategory, FavoriteResource } from '../types'
+import { usePopupPagination } from '../usePopupPagination'
 
 const favoriteCategories = reactive<Array<FavoriteCategory>>([])
 const favoriteResources = reactive<Array<FavoriteResource>>([])
@@ -37,17 +37,19 @@ watch(activatedMediaId, (newVal: number, oldVal: number) => {
   if (newVal === oldVal)
     return
 
-  favoriteResources.length = 0
   if (favoriteVideosWrap.value)
     scrollToTop(favoriteVideosWrap.value)
-
-  currentPageNum.value = 1
-  noMoreContent.value = false
-  getFavoriteResources()
+  refreshFavoriteResources()
 })
 
-onMounted(() => {
-  initData()
+onMounted(initData)
+onActivated(() => {
+  if (isLoading.value)
+    return
+  if (activatedMediaId.value)
+    refreshFavoriteResources()
+  else
+    void initData()
 })
 
 async function initData() {
@@ -66,12 +68,6 @@ async function initData() {
   )
 }
 
-useEventListener(favoriteVideosWrap, 'scroll', () => {
-  const element = favoriteVideosWrap.value
-  if (element.clientHeight + element.scrollTop >= element.scrollHeight - 20 && !isLoading.value && !noMoreContent.value)
-    getFavoriteResources()
-})
-
 function getFavoriteResources() {
   return run(
     () => api.favorite.getFavoriteResources({ media_id: activatedMediaId.value, pn: currentPageNum.value }),
@@ -87,6 +83,8 @@ function getFavoriteResources() {
 }
 
 function refreshFavoriteResources() {
+  if (!activatedMediaId.value)
+    return
   favoriteResources.length = 0
   currentPageNum.value = 1
   noMoreContent.value = false
@@ -102,9 +100,11 @@ function isMusic(item: FavoriteResource) {
   return item.link.includes('bilibili://music')
 }
 
-defineExpose({
-  refreshFavoriteResources,
-})
+const canLoadMore = usePopupPagination(
+  favoriteVideosWrap,
+  () => !isLoading.value && !loadFailed.value && !noMoreContent.value && !!activatedMediaId.value && currentPageNum.value > 1,
+  getFavoriteResources,
+)
 </script>
 
 <template>
@@ -168,9 +168,6 @@ defineExpose({
         <Button v-if="loadFailed" @click="activatedMediaId ? getFavoriteResources() : initData()">
           {{ $t('common.retry') }}
         </Button>
-        <Button v-else-if="!isLoading && !noMoreContent && favoriteResources.length && !visibleFavorites.length" @click="getFavoriteResources">
-          {{ $t('video_card.load_more') }}
-        </Button>
         <Loading
           v-if="isLoading && !visibleFavorites.length"
           pos="absolute left-0"
@@ -184,7 +181,7 @@ defineExpose({
         />
 
         <!-- empty -->
-        <Empty v-if="!isLoading && !visibleFavorites.length && (!favoriteResources.length || noMoreContent)" w="full" h="full" rounded="$bew-radius-half" />
+        <Empty v-if="!isLoading && !loadFailed && !visibleFavorites.length && !canLoadMore" w="full" h="full" rounded="$bew-radius-half" />
 
         <!-- favorites -->
         <TransitionGroup name="list">
@@ -247,6 +244,9 @@ defineExpose({
           </ALink>
         </TransitionGroup>
 
+        <Button v-if="canLoadMore" @click="getFavoriteResources">
+          {{ $t('video_card.load_more') }}
+        </Button>
         <!-- loading -->
         <Transition name="fade">
           <Loading v-if="isLoading && visibleFavorites.length" m="-t-4" />

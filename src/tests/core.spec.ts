@@ -425,3 +425,29 @@ it('keeps URI query values intact and recognizes vertical videos', () => {
   expect(video).toMatchObject({ cid: '12', trackid: 'a?b' })
   expect(isVerticalVideo('bilibili://video/1?player_width=720&player_height=1280')).toBe(true)
 })
+
+it('queues writes per storage key and lets unrelated keys finish independently', async () => {
+  setupStorageMessages()
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const get = vi.spyOn(extension.browser.storage.local, 'get').mockImplementationOnce(async () => {
+    await gate
+    return {}
+  })
+  const write = (key: string, raw: string) => extension.messages[0]({ storageWrite: { key, raw } })
+  const first = write('a', '1')
+  const second = write('a', '2')
+  const independent = write('b', '3')
+  try {
+    await vi.waitFor(() => expect(extension.values.b).toBe('3'))
+    expect(extension.values.a).toBeUndefined()
+  }
+  finally {
+    release()
+    await Promise.all([first, second, independent])
+    get.mockRestore()
+  }
+  expect(extension.values.a).toBe('2')
+})

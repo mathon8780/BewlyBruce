@@ -1,3 +1,7 @@
+html[data-bewly-hide-video-tags] div.tag-panel {
+  display: none !important;
+}
+
 /* 推荐列表单独隐藏，保留同栏中的分 P、合集、选集和作者信息。 */
 html[data-bewly-hide-recommendations]
   :is(

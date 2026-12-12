@@ -16,7 +16,7 @@ vi.mock('~/styles/playbackFocus.css?raw', async () => {
   return { default: readFileSync(`${process.cwd()}/src/styles/playbackFocus.css`, 'utf8') }
 })
 
-const defaults: PlaybackFocusOptions = { blockRelatedVideos: false, blockAdsAndPromotions: false }
+const defaults: PlaybackFocusOptions = { hideVideoTags: false, blockRelatedVideos: false, blockAdsAndPromotions: false }
 let focus: ReturnType<typeof startPlaybackFocus> | undefined
 let stopFilter: (() => void) | undefined
 let app: App | undefined
@@ -58,6 +58,20 @@ it('disables recommendations by default and drops the removed collapse settings 
   start()
   expect(document.querySelector('style[data-bewly-playback-focus]')).toBeNull()
   expect(vi.getTimerCount()).toBe(0)
+})
+
+it('toggles video tags independently and preserves the description', () => {
+  expect(originalSettings.hideVideoTags).toBe(false)
+  const controller = start({ hideVideoTags: true })
+  document.body.innerHTML = '<div class="desc-info"></div><div class="tag-panel"></div>'
+  const tags = document.querySelector('.tag-panel')!
+  expect(getComputedStyle(tags).display).toBe('none')
+  expect(getComputedStyle(document.querySelector('.desc-info')!).display).not.toBe('none')
+  controller.update({ ...defaults, blockAdsAndPromotions: true })
+  expect(getComputedStyle(tags).display).not.toBe('none')
+  controller.update({ ...defaults, hideVideoTags: true })
+  controller.update(defaults)
+  expect(document.documentElement.hasAttribute('data-bewly-hide-video-tags')).toBe(false)
 })
 
 it('hides Watch Later recommendations and waits for media metadata before changing autoplay', async () => {
@@ -157,7 +171,7 @@ it('toggles activity items independently, covers late items and preserves other 
   expect(getComputedStyle(promotion).display).not.toBe('none')
   expect(getComputedStyle(late).display).not.toBe('none')
   expect(getComputedStyle(recommendations).display).toBe('none')
-  controller.update({ blockRelatedVideos: true, blockAdsAndPromotions: true })
+  controller.update({ ...defaults, blockRelatedVideos: true, blockAdsAndPromotions: true })
   expect(getComputedStyle(promotion).display).toBe('none')
   expect(getComputedStyle(recommendations).display).toBe('none')
   controller.update(defaults)

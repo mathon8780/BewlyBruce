@@ -5,13 +5,13 @@ export interface HistorySearchResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   has_more: boolean
   page: Page
   list: List[]
 }
 
-export interface List {
+interface List {
   title: string
   long_title: string
   cover: string
@@ -36,7 +36,7 @@ export interface List {
   live_status: number
 }
 
-export interface History {
+interface History {
   oid: number
   epid: number
   bvid: string
@@ -47,23 +47,23 @@ export interface History {
   dt: number
 }
 
-export enum Business {
+enum Business {
   Archive = 'archive',
 }
 
-export enum NewDesc {
+enum NewDesc {
   Empty = '',
   共2P = '共2P',
   共4P = '共4P',
 }
 
-export enum ShowTitle {
+enum ShowTitle {
   Empty = '',
   JohnLennonOnceSaid = 'john lennon once said',
   The4K = '4K',
 }
 
-export interface Page {
+interface Page {
   pn: number
   total: number
 }

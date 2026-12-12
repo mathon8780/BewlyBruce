@@ -1,7 +1,5 @@
 /// <reference types="vitest" />
 
-import { dirname, relative } from 'node:path'
-
 import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
 import replace from '@rollup/plugin-replace'
 import Vue from '@vitejs/plugin-vue'
@@ -10,7 +8,7 @@ import AutoImport from 'unplugin-auto-import/vite'
 import type { UserConfig } from 'vite'
 import { defineConfig } from 'vite'
 
-import { isDev, isFirefox, port, r } from './scripts/utils'
+import { isDev, port, r } from './scripts/utils'
 import { MV3Hmr } from './vite-mv3-hmr'
 
 export const sharedConfig: UserConfig = {
@@ -54,16 +52,6 @@ export const sharedConfig: UserConfig = {
       '__VUE_PROD_DEVTOOLS__': JSON.stringify(false),
       'preventAssignment': true,
     }),
-
-    // rewrite assets to use relative path
-    {
-      name: 'assets-rewrite',
-      enforce: 'post',
-      apply: 'build',
-      transformIndexHtml(html, { path }) {
-        return html.replace(/"\/assets\//g, `"${relative(dirname(path), '/assets')}/`)
-      },
-    },
   ],
   optimizeDeps: {
     include: [
@@ -85,22 +73,6 @@ export default defineConfig(({ command }) => ({
     hmr: {
       host: 'localhost',
     },
-  },
-  build: {
-    outDir: r(isFirefox ? 'extension-firefox/dist' : 'extension/dist'),
-    emptyOutDir: false,
-    sourcemap: false, // https://github.com/vitejs/vite-plugin-vue/issues/35
-    // https://developer.chrome.com/docs/webstore/program_policies/#:~:text=Code%20Readability%20Requirements
-    terserOptions: {
-      mangle: false,
-    },
-    rollupOptions: {
-      input: {
-        options: r('src/options/index.html'),
-        popup: r('src/popup/index.html'),
-      },
-    },
-    minify: 'terser',
   },
   plugins: [
     ...sharedConfig.plugins!,

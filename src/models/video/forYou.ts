@@ -7,7 +7,7 @@ export interface forYouResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   item: Item[]
   side_bar_column: any[]
   business_card: null
@@ -45,22 +45,22 @@ export interface Item {
   vt_display: string
 }
 
-export enum Goto {
+enum Goto {
   AV = 'av',
 }
 
-export interface Owner {
+interface Owner {
   mid: number
   name: string
   face: string
 }
 
-export interface RcmdReason {
+interface RcmdReason {
   reason_type: number
   content?: string
 }
 
-export interface Stat {
+interface Stat {
   view: number
   like: number
   danmaku: number

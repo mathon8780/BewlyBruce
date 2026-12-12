@@ -31,6 +31,8 @@ export interface UserStat {
 
 // https://github.com/SocialSisterYi/bilibili-API-collect/blob/63da4454309e2599269125e24a6940b1feecedef/message/msg.md#%E6%9C%AA%E8%AF%BB%E6%B6%88%E6%81%AF%E6%95%B0
 export interface UnReadMessage {
+  recv_reply: number
+  recv_like: number
   at: number
   chat: number
   like: number
@@ -48,17 +50,6 @@ export interface UnReadDm {
   dustbin_unread: number
   biz_msg_unfollow_unread: number
   biz_msg_follow_unread: number
-}
-
-export enum MomentType {
-  Video = 8,
-  Article = 64,
-  Bangumi = 512,
-  PGC = 4097,
-  Movie = 4098,
-  TvShow = 4099,
-  ChineseAnime = 4100,
-  Documentary = 4101,
 }
 
 export interface FavoriteCategory {

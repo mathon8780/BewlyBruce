@@ -4,13 +4,13 @@ export interface RecommendationResult {
   message: string
 }
 
-export interface Data {
+interface Data {
   coursor: number
   has_next: boolean
   items: Item[]
 }
 
-export interface Item {
+interface Item {
   rank_id: number
   sub_items: ItemSubItem[]
   text: any[]
@@ -38,12 +38,12 @@ export interface ItemSubItem {
   sub_items?: SubItemSubItem[]
 }
 
-export interface Hover {
+interface Hover {
   img: string
   text: string[]
 }
 
-export interface Inline {
+interface Inline {
   end_time: number
   ep_id: number
   first_ep: number
@@ -52,18 +52,18 @@ export interface Inline {
   start_time: number
 }
 
-export interface Report {
+interface Report {
   first_ep?: number
   scene?: number
 }
 
-export interface Stat {
+interface Stat {
   danmaku: number
   duration: number
   view: number
 }
 
-export interface SubItemSubItem {
+interface SubItemSubItem {
   card_style: string
   cover: string
   evaluate: string
@@ -83,6 +83,6 @@ export interface SubItemSubItem {
   user_status: UserStatus
 }
 
-export interface UserStatus {
+interface UserStatus {
   follow: number
 }

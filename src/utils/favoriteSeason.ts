@@ -68,18 +68,18 @@ export async function fetchFavoriteSeason(request: SeasonRequest, seasonId: numb
     metadata ??= { title: info.title || '', cover: info.cover || '', count }
     const batch = medias ?? []
     // B 站也可能在第一页直接返回合集的全部视频。
-    const completeBatch = page === 1 && batch.length >= count
+    const expected = Math.min(PAGE_SIZE, count - videos.size)
+    if (batch.length !== expected && !(page === 1 && batch.length === count))
+      throw new Error('Incomplete favorite season page')
     for (const video of batch) {
       if (!Number.isSafeInteger(video.id) || video.id <= 0)
         throw new Error('Invalid favorite season video ID')
       const key = video.bvid || String(video.id)
-      if (videos.has(key) && !completeBatch)
+      if (videos.has(key))
         throw new Error('Favorite season pagination returned a duplicate video')
       videos.set(key, normalizeVideo(video))
     }
-    if (completeBatch || page * PAGE_SIZE >= count) {
-      if (count > 0 && !videos.size)
-        throw new Error('Favorite season returned no videos')
+    if (videos.size === count) {
       const items = [...videos.values()].sort((a, b) => b.pubtime - a.pubtime || a.id - b.id)
       return { ...metadata, items }
     }
@@ -144,7 +144,7 @@ function isSnapshot(value: unknown): value is FavoriteSeasonSnapshot {
   const { content } = snapshot
   return content.count >= 0
     && typeof content.title === 'string' && typeof content.cover === 'string' && Number.isSafeInteger(content.count)
-    && Array.isArray(content.items) && content.items.every(item => item && Number.isSafeInteger(item.id)
+    && Array.isArray(content.items) && content.items.length === content.count && content.items.every(item => item && Number.isSafeInteger(item.id)
       && typeof item.title === 'string' && typeof item.bvid === 'string' && typeof item.cover === 'string'
       && Number.isFinite(item.pubtime) && Number.isFinite(item.duration)
       && Number.isSafeInteger(item.upper?.mid) && typeof item.upper.name === 'string' && typeof item.upper.face === 'string'

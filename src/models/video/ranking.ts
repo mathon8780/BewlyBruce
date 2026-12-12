@@ -7,7 +7,7 @@ export interface RankingResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   note: string
   list: List[]
 }
@@ -46,17 +46,17 @@ export interface List {
   charging_pay?: ChargingPay
 }
 
-export interface ChargingPay {
+interface ChargingPay {
   level: number
 }
 
-export interface Dimension {
+interface Dimension {
   width: number
   height: number
   rotate: number
 }
 
-export interface Owner {
+interface Owner {
   mid: number
   name: string
   face: string

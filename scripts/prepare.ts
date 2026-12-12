@@ -10,7 +10,9 @@ import { isDev, isFirefox, r } from './utils'
 
 const directory = r(isFirefox ? 'extension-firefox' : 'extension')
 fs.ensureDirSync(directory)
-fs.copySync(r('assets'), r(directory, 'assets'))
+fs.copySync(r('assets'), r(directory, 'assets'), {
+  filter: source => source !== r('assets/fonts'),
+})
 
 if (isDev) {
   chokidar.watch([r('src/manifest.ts'), r('package.json')]).on('change', () => {

@@ -7,14 +7,14 @@ export interface TopBarLiveMomentResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   results: number
   page: string
   pagesize: string
   list: List[]
 }
 
-export interface List {
+interface List {
   cover: string
   face: string
   uname: string

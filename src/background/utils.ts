@@ -58,7 +58,7 @@ interface API {
 }
 // 重载API 可以为函数
 type APIFunction = (message: Message, sender?: any, sendResponse?: Function) => any
-export type APIType = API | APIFunction
+type APIType = API | APIFunction
 interface APIMAP {
   [key: string]: APIType
 }
@@ -197,14 +197,7 @@ async function doRequest(
 }
 
 export {
-  type _FETCH,
   AHS,
-  type API,
   apiListenerFactory,
   type APIMAP,
-  type FetchAfterHandler,
-  type Message,
-  sendResponseHandler,
-  toData,
-  toJsonHandler,
 }

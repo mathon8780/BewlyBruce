@@ -5,7 +5,7 @@ export interface WatchLaterResult {
   data: Data
 }
 
-export interface Data {
+interface Data {
   count: number
   list: List[]
 }
@@ -55,24 +55,24 @@ export interface List {
   mission_id?: number
 }
 
-export interface Dimension {
+interface Dimension {
   width: number
   height: number
   rotate: number
 }
 
-export enum Dynamic {
+enum Dynamic {
   Empty = '',
   后期鸽看了看自己暗淡无光的羽毛又看了看你们手里闪闪发光的硬币 = '后期鸽看了看自己暗淡无光的羽毛，又看了看你们手里闪闪发光的硬币',
 }
 
-export interface Owner {
+interface Owner {
   mid: number
   name: string
   face: string
 }
 
-export interface Page {
+interface Page {
   cid: number
   page: number
   from: From
@@ -84,6 +84,6 @@ export interface Page {
   first_frame: string
 }
 
-export enum From {
+enum From {
   Vupload = 'vupload',
 }

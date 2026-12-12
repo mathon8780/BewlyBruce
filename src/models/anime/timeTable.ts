@@ -12,7 +12,7 @@ export interface Result {
   is_today: number
 }
 
-export interface Episode {
+interface Episode {
   cover: string
   delay: number
   delay_id: number
@@ -34,7 +34,7 @@ export interface Episode {
   title: string
 }
 
-export interface IconFont {
+interface IconFont {
   name: string
   text: string
 }
