@@ -1,6 +1,6 @@
 # BewlyBruce
 
-[English](README.md) | [官话 - 简体中文](README-cmn_CN.md) | 官話 - 繁體中文 | [廣東話](README-jyut.md)
+[English](README-en.md) | [官话 - 简体中文](README.md) | 官話 - 繁體中文 | [廣東話](README-jyut.md)
 
 <p align="center" style="margin-bottom: 0px !important;">
 <img width="112" alt="BewlyBruce icon" src="./assets/icon-512.png"><br/>

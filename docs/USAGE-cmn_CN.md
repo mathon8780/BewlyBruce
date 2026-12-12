@@ -1,29 +1,6 @@
-# BewlyBruce
+# BewlyBruce 使用指南
 
-[English](README.md) | 官话 - 简体中文 | [官話 - 繁体中文](README-cmn_TW.md) | [廣東話](README-jyut.md)
-
-<p align="center" style="margin-bottom: 0px !important;">
-<img width="112" alt="BewlyBruce icon" src="./assets/icon-512.png"><br/>
-</p>
-
-<p align="center">只需对您的 Bilibili 主页进行一些小更改即可。</p>
-
-<!-- ![min1](https://github.com/hakadao/BewlyBewly/assets/33394391/951f9e2a-d0e1-452c-83a9-dc6d85c4d441)
-![min2](https://github.com/hakadao/BewlyBewly/assets/33394391/3e75dd20-f60b-4645-b434-23a24c72959c) -->
-
-## 👋 介绍
-
-> [!IMPORTANT]
-> BewlyBruce 主要专注页面的调整和优化，而不是完善功能和提升效率。
->
-> 由于效率和维护难度的原因，暗色模式只会适应常用页面，而不会适应不常用的页面。
-
-> [!NOTE]
-> 维护范围包括 Chromium（Chrome、Edge 等）和 Firefox。安装时授予扩展访问 Bilibili 和 hdslb.com 的权限。Firefox 还使用 Cookie 和请求头权限维持站点及容器登录状态。
-
-BewlyBruce 是一个用于 BiliBili 的浏览器扩展，旨在通过重新设计 BiliBili 用户界面来提升用户体验。设计灵感来自于 YouTube、Vision OS 和 iOS，从而实现了更具视觉吸引力和用户友好性的界面。
-
-该项目使用 [vitesse-webext](https://github.com/antfu/vitesse-webext) 模板进行开发。如果没有这个模板，可能无法开发出这个项目。
+[返回项目首页](../README.md) · [安装说明](../README.md#安装)
 
 ## 订阅与评论屏蔽
 
@@ -51,38 +28,3 @@ BewlyBruce 是一个用于 BiliBili 的浏览器扩展，旨在通过重新设�
 
 - 顶栏铃铛默认在当前页面右侧打开通知浮窗，六个通知入口横排在内容上方。可在「设置 → 桌面和 Dock 栏」切换通知的打开方式。
 - 插件操作提示在右下角以磨砂浮层显示，首行是操作，次行显示对象名称或详情。名称过长时，悬停通知即可横向滚动。底部进度条显示剩余时间，停留 5 秒后自动关闭。点击「还原」会暂停计时并等待处理结果，结果显示 5 秒。
-
-## ⬇️ 安装
-
-### Chromium（Chrome、Edge）
-
-1. 解压 `extension.zip`。
-2. 在 Chrome 打开 `chrome://extensions/`，在 Edge 打开 `edge://extensions/`，打开开发者模式。
-3. 点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的目录，再刷新 Bilibili 页面。
-
-[Chrome 官方指南](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked) · [Edge 官方指南](https://learn.microsoft.com/en-us/microsoft-edge/extensions/getting-started/extension-sideloading)
-
-### Firefox
-
-- 在 `about:debugging#/runtime/this-firefox` 打开「此 Firefox」，点击「临时载入附加组件」，选择 `extension-firefox.zip` 或解压目录中的 `manifest.json`。重启后需要重新载入。
-- 长期安装请使用经过 Mozilla 签名的 XPI，在 `about:addons` 中选择「从文件安装附加组件」。本地打包生成的 `extension.xpi` 是未签名的测试包。
-
-[Firefox 临时安装](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) · [Firefox 签名要求](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/)
-
-构建和打包命令见[本机开发与构建](docs/LOCAL_DEVELOPMENT-cmn_CN.md#多平台打包)。
-
-## 🤝 贡献与构建项目
-
-查看 [CONTRIBUTING.md](docs/CONTRIBUTING-cmn_CN.md)
-
-### 贡献者
-
-[![Contributors](https://contrib.rocks/image?repo=hakadao/BewlyBewly)](https://github.com/BewlyBewly/BewlyBewly/graphs/contributors)
-
-## ❤️ 鸣谢
-
-- [vitesse-webext](https://github.com/antfu/vitesse-webext) - 该项目使用的模板
-- [UserScripts/bilibiliHome](https://github.com/indefined/UserScripts/tree/master/bilibiliHome),
-[bilibili-app-recommend](https://github.com/magicdawn/bilibili-app-recommend) - 获取访问密钥的参考来源
-- [Bilibili-Evolved](https://github.com/the1812/Bilibili-Evolved) - 部分功能实现
-- [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)
