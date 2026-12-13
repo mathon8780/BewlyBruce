@@ -219,6 +219,36 @@ it('keeps the active folder when unsubscribing fails and selects the next row on
   expect(titles()).toEqual([season.title, anotherSeason.title])
 })
 
+it('drags a grip immediately with the mouse and saves the dropped order', async () => {
+  await mountSavedList()
+  const grip = handle(0)
+  const target = handle(2)
+  // jsdom 不计算布局，模拟三行列表和鼠标命中的末行。
+  document.querySelectorAll('.category-row').forEach((row, index) => {
+    row.getBoundingClientRect = () => new DOMRect(0, index * 30, 200, 30)
+  })
+  const mouse = (type: string, clientY: number) => new MouseEvent(type, {
+    clientX: 10,
+    clientY,
+    bubbles: true,
+    cancelable: true,
+  })
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => target })
+  try {
+    grip.dispatchEvent(mouse('mousedown', 10))
+    document.dispatchEvent(mouse('mousemove', 20))
+    await vi.waitFor(() => expect(document.querySelector('.category-row--dragged')).toBeTruthy())
+    document.dispatchEvent(mouse('mousemove', 85))
+    await vi.waitFor(() => expect(grip.closest('li')?.previousElementSibling === target.closest('li')).toBe(true))
+  }
+  finally {
+    document.dispatchEvent(mouse('mouseup', 85))
+    Reflect.deleteProperty(document, 'elementFromPoint')
+  }
+  await vi.waitFor(() => expect(titles()).toEqual([season.title, anotherSeason.title, folder.title]))
+  expect(sendMessage).toHaveBeenCalledWith({ favoriteCategoryOrderUpdate: { account: '123', mode: 'reorder', keys: ['21:1', '21:2', '11:1'] } })
+})
+
 it('does not arm the unsubscribe control after a long press and allows keyboard reordering', async () => {
   await mountSavedList()
   const grip = handle(0)

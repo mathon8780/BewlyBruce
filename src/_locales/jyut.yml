@@ -529,7 +529,7 @@ favorites:
   saved_categories: 我追嘅合集/收藏夾
   own_short: 我嘅收藏
   saved_short: 合集
-  reorder_category: 撳住拖曳或者用方向鍵調整「{title}」嘅順序，撳一下顯示取消訂閱掣
+  reorder_category: 拖曳手柄（觸控螢幕要長撳）或者用方向鍵調整「{title}」嘅順序，撳一下顯示取消訂閱掣
   unfollow_category: 取消訂閱「{title}」
   unfollow_success: 已經取消訂閱
   subscription_restored: 已經恢復訂閱

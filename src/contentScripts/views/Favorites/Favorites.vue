@@ -977,6 +977,7 @@ function favoriteUploaderMid(item: FavoriteItem) {
             :item-key="categoryKey"
             :disabled="!canReorder"
             :delay="CATEGORY_DRAG_DELAY"
+            :delay-on-touch-only="true"
             :force-fallback="true"
             :fallback-tolerance="4"
             :touch-start-threshold="5"

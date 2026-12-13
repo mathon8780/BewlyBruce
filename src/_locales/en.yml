@@ -532,7 +532,7 @@ favorites:
   saved_categories: Collections and folders I follow
   own_short: My favorites
   saved_short: Collections
-  reorder_category: Press and hold to drag “{title}”, use the arrow keys to move it, or click to show the unsubscribe button
+  reorder_category: Drag “{title}” (hold first on touchscreens), use the arrow keys to move it, or click to show the unsubscribe button
   unfollow_category: Unsubscribe from “{title}”
   unfollow_success: Unsubscribed
   subscription_restored: Subscription restored
